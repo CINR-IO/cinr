@@ -46,7 +46,7 @@ func (a *acquisition) decision(t Title,p quality.Profile,r indexer.Release)quali
  d:=quality.Evaluate(p,r.Title,r.Size,current,score);if reason:=a.sizeDecision(t,parsed,r.Size);reason!=""{d.Reasons=append(d.Reasons,reason)}
  if canonical(parsed.Title)!=canonical(t.Name){d.Reasons=append(d.Reasons,"Release title does not match catalogue title")}
  if t.Kind=="tv"&&len(parsed.Episodes)!=1{d.Reasons=append(d.Reasons,"Season packs and multi-episode releases require explicit file mapping")}
- if t.Kind=="movie"&&(len(parsed.Episodes)>0||(t.Year!=""&&parsed.Year!=t.Year)){d.Reasons=append(d.Reasons,"Movie year/type does not match")}
+ if t.Kind=="tv"&&parsed.Year!=""&&t.Year!=""&&parsed.Year!=t.Year{d.Reasons=append(d.Reasons,"Series year does not match")};if t.Kind=="movie"&&(len(parsed.Episodes)>0||(t.Year!=""&&parsed.Year!=t.Year)){d.Reasons=append(d.Reasons,"Movie year/type does not match")}
  var n int;a.db.QueryRow("SELECT count(*) FROM release_blocklist WHERE release_key=?",releaseKey(r)).Scan(&n);if n>0{d.Reasons=append(d.Reasons,"Release is blocklisted")}
  a.db.QueryRow("SELECT count(*) FROM download_queue WHERE scope_key=? AND state NOT IN ('failed','imported')",downloadScope(t.ID,r.Title)).Scan(&n);if n>0{d.Reasons=append(d.Reasons,"Media already has an active download")}
  d.Accepted=len(d.Reasons)==0;return d

@@ -13,7 +13,7 @@ type Release struct {
  Episodes []int `json:"episodes"`
  Year string `json:"year"`
 }
-var episode = regexp.MustCompile(`(?i)s(\d{1,3})((?:e\d{1,4})+)`)
+var episode = regexp.MustCompile(`(?i)s(\d{1,3})((?:e\d{1,4})(?:(?:-?e?)\d{1,4})*)`)
 var nums = regexp.MustCompile(`\d+`)
 var year = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
 var resolution = regexp.MustCompile(`(?i)\b(720|1080|2160)p\b`)
@@ -23,7 +23,7 @@ func Parse(name string) Release {
  if m:=episode.FindStringSubmatchIndex(name);m!=nil {
   r.Season=number(name[m[2]:m[3]])
   for _,s:=range nums.FindAllString(name[m[4]:m[5]],-1) {r.Episodes=append(r.Episodes,number(s))}
-  r.Title=name[:m[0]]
+  r.Title=name[:m[0]];if y:=year.FindStringIndex(r.Title);y!=nil{r.Year=r.Title[y[0]:y[1]];r.Title=r.Title[:y[0]]}
  } else if p:=year.FindStringIndex(name);p!=nil {r.Year=name[p[0]:p[1]];r.Title=name[:p[0]]}
  r.Title=strings.Trim(strings.NewReplacer("."," ","_"," ").Replace(r.Title)," -[]()")
  n:=strings.ToLower(name); source:=""

@@ -7,3 +7,4 @@ func TestParseAndDecisions(t *testing.T){r:=Parse("Example.Show.S02E03E04.1080p.
 }
 func TestGroupedQuality(t *testing.T){p:=Profile{Groups:[][]string{{"WEBRip 1080p","WEB-DL 1080p"}},Upgrade:true};if Evaluate(p,"Show.1080p.WEB-DL",1,"WEBRip 1080p",0).Accepted{t.Fatal("equal quality must not duplicate")}}
 func TestCustomFormatNegationAndReview(t *testing.T){p:=Profile{Qualities:[]string{"WEB-DL 1080p"},Formats:[]Format{{Name:"No HEVC",Pattern:"(?i)x265",Score:10,Negate:true}}};if d:=Evaluate(p,"Film.2025.1080p.WEB-DL.x264",100,"",0);!d.Accepted||d.Score!=10{t.Fatal(d)};p.ReviewRequired=true;if Evaluate(p,"Film.2025.1080p.WEB-DL.x264",100,"",0).Accepted{t.Fatal("unreviewed profile accepted")}}
+func TestSeriesYearAndEpisodeRanges(t *testing.T){r:=Parse("Example.Show.2023.S01E01-E02.1080p.WEB-DL");if r.Title!="Example Show"||r.Year!="2023"||len(r.Episodes)!=2||r.Episodes[1]!=2{t.Fatal(r)}}
