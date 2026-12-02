@@ -1,0 +1,4 @@
+# CINR Transfer
+Approved delivery plan: shared driver contract, external clients first (SABnzbd, NZBGet, qBittorrent, Transmission, Deluge), then native Usenet and BitTorrent workers. No external client is mandatory in the final architecture.
+Persist queue and idempotency keys, reconcile remote jobs after restart, validate output paths, and expose pause/resume, priority, limits, categories and history. Native Usenet requires NNTP TLS, yEnc, PAR2 and extraction; native torrent requires magnet/metainfo, verification, seeding and fail-closed VPN/interface binding. Use audited AGPL-compatible dependencies. Never automatically delete source data. Only acquire authorised content.
+Current implementation: Go driver contract and registry only. Adapters, queue persistence, native engines and UI are not yet implemented. Registry disable removes driver from lookup; worker cancellation and persistent enablement must be implemented separately.
