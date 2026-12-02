@@ -2,3 +2,8 @@
 /config/
 /cache/
 /cinr
+
+/frontend/node_modules/
+/frontend/dist/
+/frontend/browser-artifacts/
+**/__pycache__/
