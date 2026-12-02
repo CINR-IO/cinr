@@ -30,6 +30,7 @@ func acquisitionSchema(db *sql.DB)error{for _,q:=range []string{
  `CREATE TABLE IF NOT EXISTS download_clients(id INTEGER PRIMARY KEY,data TEXT NOT NULL)`,
  `CREATE TABLE IF NOT EXISTS release_candidates(id TEXT PRIMARY KEY,title_id INTEGER NOT NULL,data TEXT NOT NULL,created INTEGER NOT NULL)`,
  `CREATE TABLE IF NOT EXISTS download_queue(id INTEGER PRIMARY KEY,title_id INTEGER NOT NULL,client INTEGER NOT NULL,release_key TEXT UNIQUE NOT NULL,data TEXT NOT NULL,remote_id TEXT NOT NULL DEFAULT '',dispatch_name TEXT NOT NULL,state TEXT NOT NULL,progress REAL NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL)`,
+ `CREATE UNIQUE INDEX IF NOT EXISTS one_active_download_per_title ON download_queue(title_id) WHERE state NOT IN ('failed','imported')`,
  `CREATE TABLE IF NOT EXISTS media_files(id INTEGER PRIMARY KEY,title_id INTEGER NOT NULL,season INTEGER NOT NULL DEFAULT 0,episode INTEGER NOT NULL DEFAULT 0,path TEXT NOT NULL UNIQUE,quality TEXT NOT NULL,score INTEGER NOT NULL DEFAULT 0,size INTEGER NOT NULL,UNIQUE(title_id,season,episode))`,
  `CREATE TABLE IF NOT EXISTS release_blocklist(release_key TEXT PRIMARY KEY,reason TEXT NOT NULL,created INTEGER NOT NULL)`,
  } {if _,e:=db.Exec(q);e!=nil{return e}};return nil}
