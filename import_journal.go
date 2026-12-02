@@ -92,6 +92,9 @@ func (a *acquisition) publishMedia(ctx context.Context, t Title, p quality.Profi
 		}
 		return nil
 	}
+	if path != "" && current == "" {
+		return errors.New("existing media quality is unknown; review before upgrading")
+	}
 	decision := quality.Evaluate(p, releaseName, releaseSize, current, currentScore)
 	if !decision.Accepted {
 		return errors.New(strings.Join(decision.Reasons, "; "))

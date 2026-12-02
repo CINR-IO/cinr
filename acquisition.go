@@ -139,13 +139,19 @@ func (a *acquisition) decision(t Title, p quality.Profile, r indexer.Release) qu
 	parsed := quality.Parse(r.Title)
 	var current string
 	var score int
+	unknownExisting := false
 	if t.Kind == "movie" {
-		a.db.QueryRow("SELECT quality,score FROM media_files WHERE title_id=? AND season=0 AND episode=0", t.ID).Scan(&current, &score)
+		if a.db.QueryRow("SELECT quality,score FROM media_files WHERE title_id=? AND season=0 AND episode=0", t.ID).Scan(&current, &score) == nil && current == "" {
+			unknownExisting = true
+		}
 	} else {
 		for _, ep := range parsed.Episodes {
 			var q string
 			var s int
 			if a.db.QueryRow("SELECT quality,score FROM media_files WHERE title_id=? AND season=? AND episode=?", t.ID, parsed.Season, ep).Scan(&q, &s) == nil {
+				if q == "" {
+					unknownExisting = true
+				}
 				if current == "" || p.Rank(q) > p.Rank(current) {
 					current = q
 					score = s
@@ -154,6 +160,9 @@ func (a *acquisition) decision(t Title, p quality.Profile, r indexer.Release) qu
 		}
 	}
 	d := quality.Evaluate(p, r.Title, r.Size, current, score)
+	if unknownExisting {
+		d.Reasons = append(d.Reasons, "Existing media quality is unknown; review before upgrading")
+	}
 	if reason := a.sizeDecision(t, parsed, r.Size); reason != "" {
 		d.Reasons = append(d.Reasons, reason)
 	}

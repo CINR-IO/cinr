@@ -116,3 +116,26 @@ func TestFailedDownloadCreatesBlocklist(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestUnknownExistingQualityRequiresReview(t *testing.T) {
+	db := acquisitionDB(t)
+	media, downloads := t.TempDir(), t.TempDir()
+	old := filepath.Join(media, "Existing.mkv")
+	source := filepath.Join(downloads, "Example.Movie.2025.1080p.WEB-DL.mkv")
+	os.WriteFile(old, []byte("existing media"), 0600)
+	os.WriteFile(source, []byte("new media"), 0600)
+	db.Exec("INSERT INTO media_files(title_id,season,episode,path,quality,size) VALUES(1,0,0,?,'',14)", old)
+	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}}
+	title := Title{ID: 1, Kind: "movie", Name: "Example Movie", Year: "2025", Path: media}
+	profile := quality.Profile{Qualities: []string{"WEB-DL 1080p"}, Upgrade: true, Cutoff: "WEB-DL 1080p"}
+	release := indexer.Release{Title: "Example.Movie.2025.1080p.WEB-DL", Size: 100}
+	if a.decision(title, profile, release).Accepted {
+		t.Fatal("unknown existing quality bypassed duplicate protection")
+	}
+	if e := a.publishMedia(context.Background(), title, profile, source, 0, 0, release.Title, release.Size); e == nil {
+		t.Fatal("unknown existing quality was automatically upgraded")
+	}
+	if b, e := os.ReadFile(old); e != nil || string(b) != "existing media" {
+		t.Fatal("existing media changed", e)
+	}
+}
