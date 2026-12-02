@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
-const vite=await createServer({server:{middlewareMode:true},appType:'custom'});
+const vite=await createServer({server:{middlewareMode:true},appType:'custom',optimizeDeps:{noDiscovery:true,entries:[]}});
 after(()=>vite.close());
 test('configuration, catalogue and migration screens render accessible controls',async()=>{
  const {Acquisition,AutomaticSearch}=await vite.ssrLoadModule('/src/acquisition.tsx');

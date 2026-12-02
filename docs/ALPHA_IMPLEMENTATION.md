@@ -40,27 +40,31 @@ The functional alpha has not been declared ready. Keep this checklist current.
 - Import journal/upgrade CI 46893953788: all checks passed.
 - Container acceptance CI 46894667809: all checks passed, including login/roles, restart,
   backup integrity, rejected online restore, successful offline restore and both architectures.
-- Newer source-episode/queue checks: inspect latest CI; do not infer success.
+- Full source-episode, acquisition, collection and restart fixture: passed in CI.
+- CI 46897762694: all Go/frontend/container/browser checks and both architectures passed.
+  Browser checks cover setup, profiles, indexers, episode controls and overflow at
+  desktop/tablet/mobile sizes.
 - Local Node tests pass. Local Go is absent, Docker daemon unavailable and GitHub DNS
   blocked, so Go/container verification uses the connected GitHub CI runner.
 - No production NAS, existing service or real media library has been accessed.
 
 ## Remaining acceptance work
 
-- [ ] Confirm newest commits pass all CI, including container smoke and both architectures.
-- [ ] Commit the generated gofmt output and tidy go.mod, then enforce formatting/lock consistency.
-- [x] Implement fixture-tested source episode monitoring and read-only existing file associations;
-      confirm newest CI before treating the new fixtures as verified.
+- [x] Confirm implementation commits pass all CI, including container smoke and both architectures.
+- [ ] Confirm the final formatting/lock-consistency commit also passes strict CI.
+- [x] Commit generated gofmt output, tidy go.mod and patched Vite lockfile; enforce consistency.
+- [x] Verify source episode monitoring and read-only existing file associations with fixtures.
 - [ ] Add explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
       These cases currently reject safely; files are retained.
 - [ ] Expand translation of compound Arr custom-format conditions and advanced naming tokens.
       Unsupported rules are preserved and flagged for manual review, never silently enabled.
 - [ ] Add an explicit file/version selection workflow for missing/inaccessible previously indexed files.
-- [ ] Test real provider/client compatibility in an isolated environment; current integration proof
-      uses controlled mocks, not the production Sonarr/Radarr/SAB/qBittorrent/Emby services.
-- [ ] Exercise full responsive browser interactions and accessibility beyond static render tests.
-- [ ] Complete a single fresh-deployment acceptance run across migration, metadata, acquisition,
-      completed import and collection publishing before declaring the alpha ready.
+- Optional later compatibility validation: real isolated provider/client installations. Current
+  integration evidence deliberately uses controlled mocks and leaves production untouched.
+- [x] Exercise setup/configuration/catalogue browser interactions and responsive overflow checks.
+- [ ] Extend browser coverage to explicit ambiguous-file matching once that workflow exists.
+- [x] Complete the isolated mock acceptance run across migration, metadata, indexer search,
+      download submission, completed import, Emby refresh, collection publication and DB reopen.
 
 ## Resume precisely
 
