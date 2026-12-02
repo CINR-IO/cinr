@@ -38,7 +38,9 @@ The functional alpha has not been declared ready. Keep this checklist current.
 - Catalogue/migration/collection CI 46893214747: Go tests/race/vet/build,
   frontend tests/TypeScript build, AMD64+ARM64 Docker builds passed.
 - Import journal/upgrade CI 46893953788: all checks passed.
-- Newer migration/queue/container checks: inspect latest CI; do not infer success.
+- Container acceptance CI 46894667809: all checks passed, including login/roles, restart,
+  backup integrity, rejected online restore, successful offline restore and both architectures.
+- Newer source-episode/queue checks: inspect latest CI; do not infer success.
 - Local Node tests pass. Local Go is absent, Docker daemon unavailable and GitHub DNS
   blocked, so Go/container verification uses the connected GitHub CI runner.
 - No production NAS, existing service or real media library has been accessed.
@@ -47,8 +49,8 @@ The functional alpha has not been declared ready. Keep this checklist current.
 
 - [ ] Confirm newest commits pass all CI, including container smoke and both architectures.
 - [ ] Commit the generated gofmt output and tidy go.mod, then enforce formatting/lock consistency.
-- [ ] Fixture-test source episode-level migration and existing file associations; season preferences
-      are preserved, but episode-specific source monitoring/file records are not imported yet.
+- [x] Implement fixture-tested source episode monitoring and read-only existing file associations;
+      confirm newest CI before treating the new fixtures as verified.
 - [ ] Add explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
       These cases currently reject safely; files are retained.
 - [ ] Expand translation of compound Arr custom-format conditions and advanced naming tokens.
