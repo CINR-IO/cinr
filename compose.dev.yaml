@@ -1,0 +1,11 @@
+# Merge with compose.yaml. Both media and downloads are isolated named volumes.
+services:
+  cinr:
+    environment:
+      CINR_DOWNLOAD_ROOT: /downloads
+    volumes:
+      - cinr-test-media:/data
+      - cinr-test-downloads:/downloads
+volumes:
+  cinr-test-media:
+  cinr-test-downloads:
