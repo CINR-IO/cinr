@@ -21,8 +21,9 @@ This is an execution checklist, not a claim of alpha readiness.
 - [x] Add Newznab/Torznab search adapter, category mapping and mock tests.
 - [x] Add SABnzbd/qBittorrent adapters and mock tests.
 - [x] Add isolated no-overwrite copy/hardlink/move importer and safety tests.
-- [ ] Verify added packages with Go tests/race/vet and Docker CI.
-- [ ] Connect adapters to persisted configuration, search and queue APIs/UI.
+- [x] Verify adapter packages with Go tests/race/vet and Docker CI (run 46891006400).
+- [x] Connect adapters to persisted configuration, search and queue APIs/UI.
+- [ ] Verify acquisition API/UI and isolated end-to-end import fixture in CI.
 - [ ] Queue reconciliation, remote mappings, completed download automatic import.
 - [ ] Durable dispatch/import recovery and failed-release blocklist.
 - [ ] Existing-file identification into independent titles, matching review UI.

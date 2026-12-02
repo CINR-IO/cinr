@@ -13,7 +13,23 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: go mod tidy
       - run: go test -race ./...
       - run: go vet ./...
+      - run: go build ./...
+      - run: npm install --no-audit --no-fund && npm test && npm run build
+        working-directory: frontend
+      - name: Generated lockfiles
+        run: |
+          python3 - <<'PY'
+          import base64,pathlib
+          for name in ['go.sum','frontend/package-lock.json']:
+              print('CINR_LOCK:'+name+':'+base64.b64encode(pathlib.Path(name).read_bytes()).decode())
+          PY
       - run: docker build -t cinr:test .
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: docker buildx build --platform linux/amd64,linux/arm64 .
