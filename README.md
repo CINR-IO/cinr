@@ -4,6 +4,12 @@ Self-hosted, AGPL-3.0 TV and movie automation built with Go, SQLite and React.
 The independent catalogue connects to TMDB, Newznab/Torznab indexers,
 SABnzbd/qBittorrent and an optional Emby server.
 
+## Install on a UGREEN NAS
+
+Follow the [full UGREEN / Docker installation README](docs/UGREEN_INSTALL.md).
+It includes `compose.nas.yaml`, `.env.nas.example`, isolated bind-mounted storage,
+setup, integrations, updates and offline recovery for `/volume2/docker/cinr-dev`.
+
 Development continues toward the functional alpha. **Alpha readiness has not been
 asserted.** See [implementation status and remaining acceptance work](docs/ALPHA_IMPLEMENTATION.md).
 

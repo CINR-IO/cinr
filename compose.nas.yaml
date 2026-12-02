@@ -1,0 +1,39 @@
+# Standalone UGREEN development deployment. Do not merge with compose.yaml.
+# Keep the repository in /volume2/docker/cinr-dev/source.
+name: cinr-dev
+services:
+  cinr:
+    image: cinr:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    user: "${CINR_UID:-1000}:${CINR_GID:-1000}"
+    ports:
+      - "${CINR_BIND:-127.0.0.1}:18080:8080"
+    environment:
+      TZ: Europe/London
+      CINR_PASSWORD: ${CINR_PASSWORD:?set a unique password in .env}
+      CINR_MEDIA_ROOT: /data
+      CINR_DOWNLOAD_ROOT: /downloads
+      CINR_SECURE_COOKIE: ${CINR_SECURE_COOKIE:-false}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      SONARR_URL: ${SONARR_URL:-}
+      SONARR_API_KEY: ${SONARR_API_KEY:-}
+      RADARR_URL: ${RADARR_URL:-}
+      RADARR_API_KEY: ${RADARR_API_KEY:-}
+      EMBY_URL: ${EMBY_URL:-}
+      EMBY_API_KEY: ${EMBY_API_KEY:-}
+    volumes:
+      - ../config:/config
+      - ../media:/data
+      - ../downloads:/downloads
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
