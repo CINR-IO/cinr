@@ -18,6 +18,7 @@ The functional alpha has not been declared ready. Keep this checklist current.
 - Remote path mapping with directory-boundary checks; automatic completed-download imports.
 - Copy/hardlink imports, exclusive atomic publication, durable checksum journal and recovery.
 - Versioned upgrades preserve previous files and record them without deleting or replacing them.
+- Existing media with unknown quality requires explicit review; import size policy uses actual bytes.
 - Naming settings, manual import previews and source change validation.
 - Read-only Arr discovery, stored migration previews, root mapping and conflict skipping.
 - Transactional migration of titles/profiles/tags/size definitions and supported custom formats/naming.
@@ -41,7 +42,9 @@ The functional alpha has not been declared ready. Keep this checklist current.
 - Container acceptance CI 46894667809: all checks passed, including login/roles, restart,
   backup integrity, rejected online restore, successful offline restore and both architectures.
 - Full source-episode, acquisition, collection and restart fixture: passed in CI.
-- CI 46897762694: all Go/frontend/container/browser checks and both architectures passed.
+- Final verified code: `ce0cf97e7dae5feffd4165df884cf0dcb679fe51`.
+- [CI 46899761676](https://github.com/CINR-IO/cinr/actions/runs/46899761676):
+  all strict Go/frontend/container/browser checks and both architectures passed.
   Browser checks cover setup, profiles, indexers, episode controls and overflow at
   desktop/tablet/mobile sizes.
 - Local Node tests pass. Local Go is absent, Docker daemon unavailable and GitHub DNS
@@ -51,7 +54,7 @@ The functional alpha has not been declared ready. Keep this checklist current.
 ## Remaining acceptance work
 
 - [x] Confirm implementation commits pass all CI, including container smoke and both architectures.
-- [ ] Confirm the final formatting/lock-consistency commit also passes strict CI.
+- [x] Confirm strict CI after formatting, dependency locks and final import safety fixes.
 - [x] Commit generated gofmt output, tidy go.mod and patched Vite lockfile; enforce consistency.
 - [x] Verify source episode monitoring and read-only existing file associations with fixtures.
 - [ ] Add explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
