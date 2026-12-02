@@ -1,13 +1,21 @@
 # Roadmap
 
-0.1: application foundation, authentication, persistent database, responsive shell, setup, read-only scanner, Docker and CI.
+The roadmap describes delivery priorities, not release dates or completion claims.
+[Implementation status](docs/ALPHA_IMPLEMENTATION.md) tracks current acceptance gaps.
 
-0.2: media catalogue and migration.
+## Functional TV/movie alpha
 
-0.3: acquisition and safe imports.
+Complete safe file matching/review, supported migration translation and the
+remaining catalogue/acquisition acceptance workflows. Keep the catalogue independent
+of media servers and verify recovery, permissions and preservation of source data.
 
-0.4: processing and storage maintenance.
+## Operational hardening
 
-0.5: connected ecosystem and monitoring.
+Expand compatibility and accessibility coverage, improve diagnostics and validate
+upgrades/recovery across supported deployment configurations.
 
-1.0: production validation, security and recovery testing. Native playback follows only after backend validation.
+## Additional capabilities
+
+Extend adapters and media domains through shared interfaces after the core alpha.
+Native transfer engines, music, comics, books/audiobooks, advanced processing and
+native streaming/playback remain deferred.

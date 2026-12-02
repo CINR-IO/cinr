@@ -1,32 +1,31 @@
-# Isolated NAS development deployment
+# Isolated development deployment
 
-CINR remains an alpha under development. Use a separate directory such as
-`/volume2/docker/cinr-dev`; do not replace the existing media stack.
+Use a dedicated checkout and Compose project for development. Do not attach
+established library directories or replace an existing media stack.
 
-Copy `.env.example` to `.env`, set a unique `CINR_PASSWORD` (16–72 bytes), and
-supply a TMDB API key. Run:
+Copy `.env.example` to `.env`, set a unique administrator password of 16–72 bytes
+and configure a TMDB v3 API key. From the repository root:
 
 ```sh
-docker compose -p cinr-dev -f compose.yaml -f compose.dev.yaml up -d --build
+docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml config -q
+docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
 The override uses independent named media, download and configuration volumes.
-It does not mount any production paths. The default service binds to localhost
-port 18080; use an SSH tunnel for access or deliberately set CINR_BIND to a LAN
-address in `.env`. Use HTTPS and CINR_SECURE_COOKIE=true behind a proxy.
+The default service binds to loopback port 18080. For remote access, use an SSH tunnel
+or deliberately configure a host LAN interface. Use secure cookies only with HTTPS.
 
-1. Complete setup, create `/data` library roots and add quality profiles.
-2. Use isolated SABnzbd/qBittorrent instances with a dedicated `cinr` category.
-3. Map their remote completed-download prefix to CINR's `/downloads` mount.
-4. Add Newznab/Torznab API endpoints (Prowlarr endpoints are supported).
-5. Search/add a title, search releases, and submit an eligible release.
-6. The queue reconciles every 30 seconds, copies completed media, verifies its
-   checksum, records the import, then requests an Emby refresh if configured.
-7. Enable automatic missing searches explicitly in Settings when desired.
+1. Complete setup and configure existing container roots under `/data`.
+2. Create profiles and use only copies of authorised test media.
+3. Configure isolated downloader instances and a dedicated category.
+4. Map their completed files to the same storage exposed under `/downloads`.
+5. Configure Newznab/Torznab endpoints and test connections.
+6. Search/add media, review releases and exercise imports before enabling automation.
+7. Use a test Emby instance when evaluating refresh/publication writes.
 
-Do not point development at existing Sonarr, Radarr or Emby services without a
-separate intentional configuration decision. Migration source APIs are read-only;
-Emby publication and refresh APIs write to the configured Emby instance.
+Keep the same project/file flags for lifecycle commands. Named volumes persist
+across ordinary container recreation; `down -v` removes them and is not an update step.
 
-Native downloads are delegated to external clients. Never run restore while the
-service is running. See the implementation checklist for remaining limitations.
+For persistent bind mounts and NAS-specific setup, see [the installation guide](UGREEN_INSTALL.md).
+Migration discovery is read-only, while imports write to CINR storage and Emby
+integration can write to its configured server. Review [current limitations](ALPHA_IMPLEMENTATION.md).

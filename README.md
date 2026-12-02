@@ -1,25 +1,33 @@
 # CINR
 
-Self-hosted, AGPL-3.0 TV and movie automation built with Go, SQLite and React.
-The independent catalogue connects to TMDB, Newznab/Torznab indexers,
-SABnzbd/qBittorrent and an optional Emby server.
+CINR is self-hosted TV and movie automation built with Go, SQLite and React,
+licensed under AGPL-3.0. Its independent catalogue connects to TMDB,
+Newznab/Torznab indexers, SABnzbd, qBittorrent and an optional Emby server.
 
-## Install on a UGREEN NAS
+## Project status
 
-Follow the [full UGREEN / Docker installation README](docs/UGREEN_INSTALL.md).
-It includes `compose.nas.yaml`, `.env.nas.example`, isolated bind-mounted storage,
-setup, integrations, updates and offline recovery for `/volume2/docker/cinr-dev`.
+CINR is under alpha development and is not yet declared production-ready.
+See [implementation status](docs/ALPHA_IMPLEMENTATION.md) for supported workflows
+and remaining limitations. Use isolated media and download directories during evaluation.
 
-Development continues toward the functional alpha. **Alpha readiness has not been
-asserted.** See [implementation status and remaining acceptance work](docs/ALPHA_IMPLEMENTATION.md).
+## Installation
 
-Use the [isolated development deployment](docs/development-deployment.md) to keep
-CINR separate from an existing media stack. The default Compose file mounts test
-media read-only; `compose.dev.yaml` provides independent writable test volumes.
-Never mount production media writable during initial development testing.
+- [Docker installation](docs/INSTALL.md): prerequisites, deployment options and first startup.
+- [UGREEN NAS installation](docs/UGREEN_INSTALL.md): UGOS Pro, persistent folders,
+  permissions, configuration, integrations, updates and recovery.
+- [Isolated development deployment](docs/development-deployment.md): disposable test storage.
+- [Backup and restore](docs/backup.md): database snapshots and offline recovery.
 
-CI runs Go build/tests/race/vet, frontend tests and TypeScript compilation,
-isolated filesystem/service fixtures, container authentication/persistence/restore,
+Examples use placeholder hostnames and configurable storage locations. Replace
+placeholders with values appropriate to the deployment. Container paths such as
+`/config`, `/data` and `/downloads` refer to paths inside CINR.
+
+## Development and verification
+
+[Development instructions](DEVELOPMENT.md) cover the Go and frontend toolchains.
+[GitHub Actions](https://github.com/CINR-IO/cinr/actions) verifies builds, race tests,
+static analysis, dependency locks, filesystem/service fixtures, container recovery,
 responsive browser interactions and AMD64/ARM64 Docker builds.
 
-[Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Security](SECURITY.md)
+[Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Features](FEATURES.md) ·
+[Roadmap](ROADMAP.md) · [Security](SECURITY.md)

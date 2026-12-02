@@ -1,6 +1,6 @@
-# Standalone UGREEN development deployment. Do not merge with compose.yaml.
-# Keep the repository in /volume2/docker/cinr-dev/source.
-name: cinr-dev
+# Standalone NAS/Linux deployment. Do not merge with compose.yaml.
+# Bind-mounted data directories are adjacent to the source checkout.
+name: cinr
 services:
   cinr:
     image: cinr:local
@@ -12,7 +12,7 @@ services:
     ports:
       - "${CINR_BIND:-127.0.0.1}:18080:8080"
     environment:
-      TZ: Europe/London
+      TZ: ${TZ:-UTC}
       CINR_PASSWORD: ${CINR_PASSWORD:?set a unique password in .env}
       CINR_MEDIA_ROOT: /data
       CINR_DOWNLOAD_ROOT: /downloads

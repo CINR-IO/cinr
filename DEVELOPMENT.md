@@ -1,8 +1,13 @@
 # Development
 
-CINR is a modular monolith. Protocol clients, release decisions and filesystem
-operations live under `internal/`; root Go modules provide SQLite/REST workflows.
-The UI is React/TypeScript/Vite in `frontend/`.
+CINR uses Go for the backend and React/TypeScript/Vite for the frontend. Protocol,
+quality-policy and filesystem packages live under `internal/`; root Go modules
+provide SQLite-backed application workflows and REST routes.
+
+## Local checks
+
+Install a Go version compatible with `go.mod`, Node.js compatible with the frontend
+toolchain, and npm. CI and the Dockerfile define the supported build environments.
 
 ```sh
 go mod download
@@ -15,12 +20,26 @@ npm test
 npm run build
 ```
 
-Docker runs the same production frontend build embedded in the Go server. It
-cross-compiles the backend for AMD64/ARM64 from the build platform.
+Run Go formatting checks from the repository root:
 
-Use the independent named volumes described in
-[the isolated deployment guide](docs/development-deployment.md). Never run a
-restore alongside the server; the configuration-volume lock rejects this.
+```sh
+test -z "$(gofmt -l .)"
+```
 
-For continuation, inspect the latest commit/CI and
-[the persistent implementation checklist](docs/ALPHA_IMPLEMENTATION.md).
+Commit dependency changes with the corresponding `go.mod`/`go.sum` or npm lockfile.
+Do not discard lockfiles to work around installation failures.
+
+## Container development
+
+The [isolated deployment](docs/development-deployment.md) uses named test volumes.
+The [NAS/Linux layout](docs/UGREEN_INSTALL.md) uses configurable bind-mounted directories.
+Do not mount an established media library writable during development.
+
+The Dockerfile embeds the production frontend and cross-compiles the backend from
+the build platform. CI includes mock-service, temporary-filesystem, container
+recovery and browser tests. See [GitHub Actions](https://github.com/CINR-IO/cinr/actions)
+for results against a particular revision.
+
+Before extending a module, inspect the implementation and
+[acceptance checklist](docs/ALPHA_IMPLEMENTATION.md). Keep module boundaries intact
+and update documentation when supported behaviour changes.

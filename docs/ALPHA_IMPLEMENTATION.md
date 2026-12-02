@@ -1,82 +1,71 @@
-# Alpha implementation state
+# Alpha implementation status
 
-Baseline: 725627241d834256142155257ecc93561b1c316d; audited 2026-12-02.
-The functional alpha has not been declared ready. Keep this checklist current.
+CINR is under alpha development. The functional alpha and production readiness have
+not been declared complete. This document distinguishes implemented workflows from
+remaining acceptance work.
 
 ## Implemented
 
-- Independent SQLite title catalogue, multiple configured roots and profiles.
-- TMDB search/add, cached details/cast/images, persistent episodes and metadata refresh.
-- Conservative existing-file identification with exact-match disambiguation.
-- Title/episode monitoring, missing episode detection, calendar and poster library sorting.
-- Ordered/grouped quality decisions, cutoffs, regex custom scoring and size definitions.
-- Newznab/Torznab search, categories, connection tests and optional Prowlarr API endpoints.
-- Stored indexer/client configuration; secrets hidden in read responses and from viewers.
-- Interactive release search/scoring/rejection reasons and opt-in scheduled missing search.
-- SABnzbd and qBittorrent submission/progress/completion adapters with mock tests.
-- Durable dispatch, uncertain submission recovery, per-media duplicate guards and blocklist.
-- Remote path mapping with directory-boundary checks; automatic completed-download imports.
-- Copy/hardlink imports, exclusive atomic publication, durable checksum journal and recovery.
-- Versioned upgrades preserve previous files and record them without deleting or replacing them.
-- Existing media with unknown quality requires explicit review; import size policy uses actual bytes.
-- Naming settings, manual import previews and source change validation.
-- Read-only Arr discovery, stored migration previews, root mapping and conflict skipping.
-- Transactional migration of titles/profiles/tags/size definitions and supported custom formats/naming.
-- Original source settings are also preserved losslessly in migration snapshots.
-- Unsupported source profile conditions are blocked from acquisition pending explicit review.
-- Sonarr TVDB-to-TMDB identifier resolution; source season preferences retained during refresh.
-- Regional provider availability from TMDB, independent of original TV networks and Emby.
-- Catalogue-based collections, owned Emby collection checks and explicit publishing previews.
-- Authentication/admin/viewer boundary, setup, activity/audit records and DB-aware health check.
-- Automatic backups and offline restore protected by an exclusive config-volume lock.
-- Isolated development Compose override with independent named data/download volumes.
-- Go/checksum and npm lockfiles; frontend logic/render tests; container acceptance smoke test.
+- Independent SQLite title catalogue with multiple roots and quality profiles.
+- TMDB search/add, cached metadata/artwork/cast, episodes and scheduled metadata refresh.
+- Conservative existing-file identification, monitoring, missing-media views and calendar.
+- Ordered/grouped quality policies, cutoffs, regex format scoring and size definitions.
+- Newznab/Torznab adapters, categories, connection tests and interactive release decisions.
+- Optional use of Prowlarr's per-indexer API endpoints.
+- Stored client/indexer settings with credentials omitted from read responses.
+- Opt-in scheduled missing searches, SABnzbd/qBittorrent submission and reconciliation.
+- Persistent queue state, per-media duplicate guards and failed-release blocking.
+- Remote prefix mapping, completed-download imports and manual import previews.
+- Exclusive publication, checksum journal recovery and retained source/previous-version files.
+- Unknown existing qualities require review; import size limits use actual file bytes.
+- Read-only Arr discovery, stored previews, root mapping and transactional import.
+- Supported profile, tag, size-definition, naming and custom-format migration.
+- Original source settings retained when unsupported conditions require review.
+- Source episode monitoring, file associations and Sonarr identifier resolution.
+- Catalogue-based regional provider collections and explicit Emby publishing previews.
+- Ownership checks restricting publication to recorded CINR-managed collections.
+- Setup, administrator/viewer roles, health checks and audit history.
+- Automated/manual snapshots and offline restore protected by a configuration lock.
+- Isolated Docker examples, dependency locks and responsive appearance modes.
 
-## Verification evidence
+## Verification
 
-- Baseline CI 46881786380: success.
-- Adapter CI 46891006400: Go race/vet and Docker passed.
-- Catalogue/migration/collection CI 46893214747: Go tests/race/vet/build,
-  frontend tests/TypeScript build, AMD64+ARM64 Docker builds passed.
-- Import journal/upgrade CI 46893953788: all checks passed.
-- Container acceptance CI 46894667809: all checks passed, including login/roles, restart,
-  backup integrity, rejected online restore, successful offline restore and both architectures.
-- Full source-episode, acquisition, collection and restart fixture: passed in CI.
-- Final verified code: `ce0cf97e7dae5feffd4165df884cf0dcb679fe51`.
-- [CI 46899761676](https://github.com/CINR-IO/cinr/actions/runs/46899761676):
-  all strict Go/frontend/container/browser checks and both architectures passed.
-  Browser checks cover setup, profiles, indexers, episode controls and overflow at
-  desktop/tablet/mobile sizes.
-- Local Node tests pass. Local Go is absent, Docker daemon unavailable and GitHub DNS
-  blocked, so Go/container verification uses the connected GitHub CI runner.
-- No production NAS, existing service or real media library has been accessed.
+[GitHub Actions](https://github.com/CINR-IO/cinr/actions) is the authoritative source
+for results against a particular commit. The verification suite covers:
+
+- Go compilation, race tests, vet and formatting.
+- Dependency-lock consistency and frontend compilation/tests.
+- Indexer and downloader protocols using mock services.
+- Temporary-directory import safety, actual size policies and retained media versions.
+- Source migration fixtures and transactional rollback.
+- An isolated migration → metadata → search → download → import → Emby publication workflow.
+- Database reopen/restart persistence, roles, snapshot integrity and offline recovery.
+- Setup/configuration/catalogue browser workflows and responsive overflow checks.
+- Linux AMD64/ARM64 Docker builds.
+
+Mock and container coverage does not establish compatibility with every external
+service version or storage filesystem. Check the relevant CI revision and deployment
+requirements when evaluating a release.
 
 ## Remaining acceptance work
 
-- [x] Confirm implementation commits pass all CI, including container smoke and both architectures.
-- [x] Confirm strict CI after formatting, dependency locks and final import safety fixes.
-- [x] Commit generated gofmt output, tidy go.mod and patched Vite lockfile; enforce consistency.
-- [x] Verify source episode monitoring and read-only existing file associations with fixtures.
-- [ ] Add explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
-      These cases currently reject safely; files are retained.
-- [ ] Expand translation of compound Arr custom-format conditions and advanced naming tokens.
-      Unsupported rules are preserved and flagged for manual review, never silently enabled.
-- [ ] Add an explicit file/version selection workflow for missing/inaccessible previously indexed files.
-- Optional later compatibility validation: real isolated provider/client installations. Current
-  integration evidence deliberately uses controlled mocks and leaves production untouched.
-- [x] Exercise setup/configuration/catalogue browser interactions and responsive overflow checks.
-- [ ] Extend browser coverage to explicit ambiguous-file matching once that workflow exists.
-- [x] Complete the isolated mock acceptance run across migration, metadata, indexer search,
-      download submission, completed import, Emby refresh, collection publication and DB reopen.
+- [ ] Explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
+- [ ] Broader translation of compound Arr custom-format conditions and advanced naming tokens.
+- [ ] Explicit file/version selection for missing or inaccessible previously indexed files.
+- [ ] Browser coverage for those review workflows as they are implemented.
 
-## Resume precisely
+Unsupported cases currently reject or require review rather than silently replacing
+media or approximating source rules. Compatibility checks against additional isolated
+service versions are a continuing validation activity.
 
-Inspect `git log` and the latest CI first. Fix any failing checks before extending scope.
-New packages are `internal/quality`, `internal/indexer`, `internal/download`, and
-`internal/mediafs`; HTTP wiring and SQLite services live in the corresponding root Go files.
-Do not restart or rewrite the project. Preserve the Cinema & Cobalt design.
+## Contribution guidance
 
-Directories used by imports must be trusted: hostile concurrent filesystem mutations
-are outside this alpha's threat model. Hardlinks require one filesystem. Automated
-imports default to copying and retain download sources. Old media versions are retained
-on disk and may appear as additional versions in a media server; cleanup is not automatic.
+Inspect the current implementation and CI before extending a module. Protocol/policy
+packages live in `internal/quality`, `internal/indexer`, `internal/download` and
+`internal/mediafs`; corresponding root Go modules provide persistence and HTTP workflows.
+Preserve the Cinema & Cobalt design and document behavioural changes.
+
+Import directories must be trusted; hostile concurrent filesystem mutations are
+outside the current threat model. Automated imports retain download sources and old
+versions. Retained versions may appear separately in a media server; cleanup is not
+automatic. Hardlinks depend on filesystem and mount support.
