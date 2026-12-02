@@ -1,2 +1,10 @@
-# Database backup
-Authenticated administrators can POST /api/backup with X-CINR-Action: backup to download a consistent SQLite snapshot. A snapshot is also created every 24 hours of continuous uptime. Files remain in /config/backups; monitor disk usage and rotate manually. Backups contain sensitive data. Restore offline: stop CINR, preserve the current volume, copy a verified snapshot to cinr.db, remove stale cinr.db-wal and cinr.db-shm only from the stopped restore target, preserve ownership, then restart. Automated restore is not implemented. Restored sessions may remain valid until expiry; clear account_sessions offline before starting a restored instance.
+# Backup and restore
+Daily snapshots during continuous uptime and manual downloads are supported. Retention is 14 snapshots. Keep independent copies outside the NAS. Restore only with the service stopped:
+
+```sh
+docker compose stop cinr
+docker compose run --rm --no-deps cinr restore cinr-TIMESTAMP.db
+docker compose up -d cinr
+```
+
+The restore command checks integrity and schema, creates a pre-restore snapshot, revokes restored account sessions and replaces the database. Never run it against a live instance. Test restoration on an isolated volume first.
