@@ -37,6 +37,7 @@ func Parse(name string) Release {
 
 type Format struct {Name string `json:"name"`; Pattern string `json:"pattern"`; Score int `json:"score"`}
 type Profile struct {
+ ReviewRequired bool `json:"review_required"`
  Qualities []string `json:"qualities"` // Ascending rank; adjacent qualities in a group share a rank.
  Groups [][]string `json:"groups"`
  Upgrade bool `json:"upgrade"`
@@ -55,6 +56,7 @@ func (p Profile) Rank(q string) int {
 }
 func Evaluate(p Profile,name string,size int64,current string,currentScore int) Decision {
  q:=Parse(name).Quality;d:=Decision{Quality:q,Reasons:[]string{}}
+ if p.ReviewRequired {d.Reasons=append(d.Reasons,"Migrated profile requires review before use")}
  rank:=p.Rank(q)
  if rank<0 {d.Reasons=append(d.Reasons,"Quality is not allowed or could not be parsed")}
  if size<0||float64(size)<float64(p.MinMB)*1024*1024||(p.MaxMB>0&&float64(size)>float64(p.MaxMB)*1024*1024) {d.Reasons=append(d.Reasons,"Release violates size limits")}

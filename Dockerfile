@@ -1,16 +1,19 @@
-FROM node:22-alpine AS webbuild
+FROM --platform=$BUILDPLATFORM node:22-alpine AS webbuild
 WORKDIR /ui
 COPY frontend/ .
 RUN npm install --no-audit --no-fund && npm run build
-FROM golang:1.25-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY . .
 RUN rm -rf web
 COPY --from=webbuild /ui/dist/ web/
-RUN go mod tidy && CGO_ENABLED=0 go test ./... && CGO_ENABLED=0 go build -trimpath -o /cinr .
+RUN go mod tidy && CGO_ENABLED=0 go test ./... && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /cinr .
 FROM alpine:3.22
 RUN mkdir /config && chown 1000:1000 /config
 COPY --from=build /cinr /usr/local/bin/cinr
 USER 1000:1000
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/cinr"]
+
