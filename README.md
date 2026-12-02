@@ -1,16 +1,19 @@
 # CINR
 
-Your media. Reimagined.
+Self-hosted, AGPL-3.0 TV and movie automation built with Go, SQLite and React.
+The independent catalogue connects to TMDB, Newznab/Torznab indexers,
+SABnzbd/qBittorrent and an optional Emby server.
 
-Self-hosted modular media management, acquisition, processing, storage maintenance and monitoring. Emby, Jellyfin and Plex provide playback initially.
+Development continues toward the functional alpha. **Alpha readiness has not been
+asserted.** See [implementation status and remaining acceptance work](docs/ALPHA_IMPLEMENTATION.md).
 
-## Status
-Pre-alpha; not production-ready. Use isolated test data. No automatic deletion by default.
+Use the [isolated development deployment](docs/development-deployment.md) to keep
+CINR separate from an existing media stack. The default Compose file mounts test
+media read-only; `compose.dev.yaml` provides independent writable test volumes.
+Never mount production media writable during initial development testing.
 
-## Planned stack
-Go, React, TypeScript, SQLite, Docker, mobile-first PWA, Tailscale and reverse proxy support.
+CI runs Go build/tests/race/vet, frontend tests and TypeScript compilation,
+isolated filesystem/service fixtures, container authentication/persistence/restore,
+responsive browser interactions and AMD64/ARM64 Docker builds.
 
-## Licence
-AGPL-3.0-only; full licence text pending.
-
-https://cinr.io
+[Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Security](SECURITY.md)
