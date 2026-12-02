@@ -61,3 +61,24 @@ func TestNamingRejectsPathTraversal(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletedImportChecksActualFileSize(t *testing.T) {
+	db := acquisitionDB(t)
+	media, downloads := t.TempDir(), t.TempDir()
+	source := filepath.Join(downloads, "Example.Movie.2025.1080p.WEB-DL.mkv")
+	os.WriteFile(source, []byte("smaller than declared release"), 0600)
+	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}}
+	title := Title{ID: 1, Kind: "movie", Name: "Example Movie", Year: "2025", Path: media}
+	profile := quality.Profile{Qualities: []string{"WEB-DL 1080p"}, MinMB: 1, MaxMB: 10}
+	if e := a.publishMedia(context.Background(), title, profile, source, 0, 0, filepath.Base(source), 2<<20); e == nil {
+		t.Fatal("release metadata bypassed actual import size limits")
+	}
+	var count int
+	db.QueryRow("SELECT count(*) FROM media_files").Scan(&count)
+	if count != 0 {
+		t.Fatal("rejected file entered catalogue")
+	}
+	if _, e := os.Stat(source); e != nil {
+		t.Fatal("rejected source was removed", e)
+	}
+}

@@ -95,11 +95,11 @@ func (a *acquisition) publishMedia(ctx context.Context, t Title, p quality.Profi
 	if path != "" && current == "" {
 		return errors.New("existing media quality is unknown; review before upgrading")
 	}
-	decision := quality.Evaluate(p, releaseName, releaseSize, current, currentScore)
+	decision := quality.Evaluate(p, releaseName, info.Size(), current, currentScore)
 	if !decision.Accepted {
 		return errors.New(strings.Join(decision.Reasons, "; "))
 	}
-	if reason := a.sizeDecision(t, parsed, releaseSize); reason != "" {
+	if reason := a.sizeDecision(t, parsed, info.Size()); reason != "" {
 		return errors.New(reason)
 	}
 	hash, e := fileDigest(src)
