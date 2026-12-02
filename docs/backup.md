@@ -1,0 +1,2 @@
+# Offline backup and restore
+Stop CINR before copying the entire cinr-config volume, including SQLite WAL/SHM files if present. Store the archive securely: it contains password hashes, sessions and media paths. Restore only into an isolated stopped instance, preserving ownership. Do not run two instances against one database. Verify login, reports and a fresh scan after restore. Automated backup and restore UI is not implemented.
