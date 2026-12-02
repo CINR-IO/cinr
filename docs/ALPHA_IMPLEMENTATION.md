@@ -1,46 +1,73 @@
 # Alpha implementation state
 
-Baseline: 725627241d834256142155257ecc93561b1c316d, inspected 2026-12-02.
-This is an execution checklist, not a claim of alpha readiness.
+Baseline: 725627241d834256142155257ecc93561b1c316d; audited 2026-12-02.
+The functional alpha has not been declared ready. Keep this checklist current.
 
-## Audit
+## Implemented
 
-- Baseline GitHub CI run 46881786380 succeeded (Go tests/race/vet and Docker).
-- No AGENTS.md exists in the baseline repository tree.
-- Independent titles/profiles exist; file scans do not populate titles.
-- Migration is read-only discovery only; indexer/download screens are placeholders.
-- Collections currently derive membership from Emby and publish add-only changes.
-- React package has no tests or lockfile. Go checksum file is absent.
-- Local execution: GitHub DNS unavailable, Go absent, Docker daemon unavailable,
-  npm offline cache incomplete. Use connected GitHub API and CI for validation.
+- Independent SQLite title catalogue, multiple configured roots and profiles.
+- TMDB search/add, cached details/cast/images, persistent episodes and metadata refresh.
+- Conservative existing-file identification with exact-match disambiguation.
+- Title/episode monitoring, missing episode detection, calendar and poster library sorting.
+- Ordered/grouped quality decisions, cutoffs, regex custom scoring and size definitions.
+- Newznab/Torznab search, categories, connection tests and optional Prowlarr API endpoints.
+- Stored indexer/client configuration; secrets hidden in read responses and from viewers.
+- Interactive release search/scoring/rejection reasons and opt-in scheduled missing search.
+- SABnzbd and qBittorrent submission/progress/completion adapters with mock tests.
+- Durable dispatch, uncertain submission recovery, per-media duplicate guards and blocklist.
+- Remote path mapping with directory-boundary checks; automatic completed-download imports.
+- Copy/hardlink imports, exclusive atomic publication, durable checksum journal and recovery.
+- Versioned upgrades preserve previous files and record them without deleting or replacing them.
+- Naming settings, manual import previews and source change validation.
+- Read-only Arr discovery, stored migration previews, root mapping and conflict skipping.
+- Transactional migration of titles/profiles/tags/size definitions and supported custom formats/naming.
+- Original source settings are also preserved losslessly in migration snapshots.
+- Unsupported source profile conditions are blocked from acquisition pending explicit review.
+- Sonarr TVDB-to-TMDB identifier resolution; source season preferences retained during refresh.
+- Regional provider availability from TMDB, independent of original TV networks and Emby.
+- Catalogue-based collections, owned Emby collection checks and explicit publishing previews.
+- Authentication/admin/viewer boundary, setup, activity/audit records and DB-aware health check.
+- Automatic backups and offline restore protected by an exclusive config-volume lock.
+- Isolated development Compose override with independent named data/download volumes.
+- Go/checksum and npm lockfiles; frontend logic/render tests; container acceptance smoke test.
 
-## Current implementation sequence
+## Verification evidence
 
-- [x] Inspect source, documentation and recent commit history.
-- [x] Add modular release parser and profile decision engine, with tests.
-- [x] Add Newznab/Torznab search adapter, category mapping and mock tests.
-- [x] Add SABnzbd/qBittorrent adapters and mock tests.
-- [x] Add isolated no-overwrite copy/hardlink/move importer and safety tests.
-- [x] Verify adapter packages with Go tests/race/vet and Docker CI (run 46891006400).
-- [x] Connect adapters to persisted configuration, search and queue APIs/UI.
-- [ ] Verify acquisition API/UI and isolated end-to-end import fixture in CI.
-- [ ] Queue reconciliation, remote mappings, completed download automatic import.
-- [ ] Durable dispatch/import recovery and failed-release blocklist.
-- [ ] Existing-file identification into independent titles, matching review UI.
-- [ ] Persistent seasons/episodes, monitoring, missing detection and calendar.
-- [ ] Metadata cache, refresh scheduling, artwork and offline details.
-- [ ] Full profile editor: ordered groups, definitions, custom formats, assignment.
-- [ ] Migration preview/conflict decisions and validated transactional import.
-- [ ] Catalogue-based regional collections with explicit publishing preview.
-- [ ] Authentication integration tests, persistent restart tests and restore checks.
-- [ ] Frontend tests, dependency locks and AMD64/ARM64 Docker verification.
-- [ ] Complete end-to-end isolated acceptance test; document limitations.
+- Baseline CI 46881786380: success.
+- Adapter CI 46891006400: Go race/vet and Docker passed.
+- Catalogue/migration/collection CI 46893214747: Go tests/race/vet/build,
+  frontend tests/TypeScript build, AMD64+ARM64 Docker builds passed.
+- Import journal/upgrade CI 46893953788: all checks passed.
+- Newer migration/queue/container checks: inspect latest CI; do not infer success.
+- Local Node tests pass. Local Go is absent, Docker daemon unavailable and GitHub DNS
+  blocked, so Go/container verification uses the connected GitHub CI runner.
+- No production NAS, existing service or real media library has been accessed.
 
-## Safety constraints
+## Remaining acceptance work
 
-Do not connect to the NAS or existing services while developing. Use mock HTTP
-servers and temporary media. Importer never replaces a destination; copying is
-published using a temporary file and exclusive hardlink. Hardlinks require one
-filesystem. Move removes the source only after successful publication and a
-source identity/size/time recheck. Configured import directories must be trusted:
-concurrent hostile filesystem mutations are outside this alpha's threat model.
+- [ ] Confirm newest commits pass all CI, including container smoke and both architectures.
+- [ ] Commit the generated gofmt output and tidy go.mod, then enforce formatting/lock consistency.
+- [ ] Fixture-test source episode-level migration and existing file associations; season preferences
+      are preserved, but episode-specific source monitoring/file records are not imported yet.
+- [ ] Add explicit matching UI for ambiguous filenames and multi-episode/season-pack mapping.
+      These cases currently reject safely; files are retained.
+- [ ] Expand translation of compound Arr custom-format conditions and advanced naming tokens.
+      Unsupported rules are preserved and flagged for manual review, never silently enabled.
+- [ ] Add an explicit file/version selection workflow for missing/inaccessible previously indexed files.
+- [ ] Test real provider/client compatibility in an isolated environment; current integration proof
+      uses controlled mocks, not the production Sonarr/Radarr/SAB/qBittorrent/Emby services.
+- [ ] Exercise full responsive browser interactions and accessibility beyond static render tests.
+- [ ] Complete a single fresh-deployment acceptance run across migration, metadata, acquisition,
+      completed import and collection publishing before declaring the alpha ready.
+
+## Resume precisely
+
+Inspect `git log` and the latest CI first. Fix any failing checks before extending scope.
+New packages are `internal/quality`, `internal/indexer`, `internal/download`, and
+`internal/mediafs`; HTTP wiring and SQLite services live in the corresponding root Go files.
+Do not restart or rewrite the project. Preserve the Cinema & Cobalt design.
+
+Directories used by imports must be trusted: hostile concurrent filesystem mutations
+are outside this alpha's threat model. Hardlinks require one filesystem. Automated
+imports default to copying and retain download sources. Old media versions are retained
+on disk and may appear as additional versions in a media server; cleanup is not automatic.
