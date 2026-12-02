@@ -9,6 +9,8 @@ services:
       CINR_PASSWORD: ${CINR_PASSWORD:?set a unique password in .env}
       CINR_MEDIA_ROOT: /data
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      EMBY_URL: ${EMBY_URL:-}
+      EMBY_API_KEY: ${EMBY_API_KEY:-}
       CINR_SECURE_COOKIE: ${CINR_SECURE_COOKIE:-false}
     volumes:
       - ./test-media:/data:ro
