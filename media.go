@@ -1,6 +1,6 @@
 package main
 import("database/sql";"net/http";"net/url";"encoding/json";"os";"strconv";"strings";"path/filepath";"context";"time";"log";"github.com/CINR-IO/cinr/internal/quality")
-type Title struct{ID int64 `json:"id"`;Kind string `json:"kind"`;TMDB int `json:"tmdb"`;Name string `json:"name"`;Overview string `json:"overview"`;Poster string `json:"poster"`;Year string `json:"year"`;Path string `json:"path"`;Profile int64 `json:"profile"`;Monitored bool `json:"monitored"`}
+type Title struct{EpisodeName string `json:"-"`;ID int64 `json:"id"`;Kind string `json:"kind"`;TMDB int `json:"tmdb"`;Name string `json:"name"`;Overview string `json:"overview"`;Poster string `json:"poster"`;Year string `json:"year"`;Path string `json:"path"`;Profile int64 `json:"profile"`;Monitored bool `json:"monitored"`}
 type QualityProfile struct{ReviewRequired bool `json:"review_required"`;Groups [][]string `json:"groups"`;Formats []quality.Format `json:"formats"`;MinimumScore int `json:"minimum_score"`;ID int64 `json:"id"`;Kind string `json:"kind"`;Name string `json:"name"`;Qualities []string `json:"qualities"`;Upgrade bool `json:"upgrade"`;Cutoff string `json:"cutoff"`;MinMB int `json:"min_mb"`;MaxMB int `json:"max_mb"`}
 func mediaKind(k string)bool{return k=="tv"||k=="movie"}
 func tmdb(ctx context.Context,path string,q url.Values,out any)error{if q==nil{q=url.Values{}};q.Set("api_key",os.Getenv("TMDB_API_KEY"));return collectionRequest(ctx,"GET","https://api.themoviedb.org/3",path,"",q,out)}

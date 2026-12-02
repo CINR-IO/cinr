@@ -27,7 +27,8 @@ func Parse(name string) Release {
  } else if p:=year.FindStringIndex(name);p!=nil {r.Year=name[p[0]:p[1]];r.Title=name[:p[0]]}
  r.Title=strings.Trim(strings.NewReplacer("."," ","_"," ").Replace(r.Title)," -[]()")
  n:=strings.ToLower(name); source:=""
- switch {case strings.Contains(n,"bluray")||strings.Contains(n,"blu-ray")||strings.Contains(n,"bdrip"):source="Bluray"
+ switch {case strings.Contains(n,"remux"):source="Remux"
+ case strings.Contains(n,"bluray")||strings.Contains(n,"blu-ray")||strings.Contains(n,"bdrip"):source="Bluray"
  case strings.Contains(n,"webrip")||strings.Contains(n,"web-rip"):source="WEBRip"
  case strings.Contains(n,"web-dl")||strings.Contains(n,"webdl")||strings.Contains(n,"web."):source="WEB-DL"
  case strings.Contains(n,"hdtv"):source="HDTV"}
@@ -35,7 +36,7 @@ func Parse(name string) Release {
  return r
 }
 
-type Format struct {Name string `json:"name"`; Pattern string `json:"pattern"`; Score int `json:"score"`}
+type Format struct {Negate bool `json:"negate,omitempty"`;Name string `json:"name"`; Pattern string `json:"pattern"`; Score int `json:"score"`}
 type Profile struct {
  ReviewRequired bool `json:"review_required"`
  Qualities []string `json:"qualities"` // Ascending rank; adjacent qualities in a group share a rank.
@@ -60,7 +61,7 @@ func Evaluate(p Profile,name string,size int64,current string,currentScore int) 
  rank:=p.Rank(q)
  if rank<0 {d.Reasons=append(d.Reasons,"Quality is not allowed or could not be parsed")}
  if size<0||float64(size)<float64(p.MinMB)*1024*1024||(p.MaxMB>0&&float64(size)>float64(p.MaxMB)*1024*1024) {d.Reasons=append(d.Reasons,"Release violates size limits")}
- for _,f:=range p.Formats {re,e:=regexp.Compile(f.Pattern);if e!=nil{d.Reasons=append(d.Reasons,"Invalid custom format: "+f.Name);continue};if re.MatchString(name){d.Score+=f.Score}}
+ for _,f:=range p.Formats {re,e:=regexp.Compile(f.Pattern);if e!=nil{d.Reasons=append(d.Reasons,"Invalid custom format: "+f.Name);continue};if re.MatchString(name)!=f.Negate{d.Score+=f.Score}}
  if d.Score<p.MinimumScore {d.Reasons=append(d.Reasons,"Custom format score below minimum")}
  if current!="" {old:=p.Rank(current);switch {case !p.Upgrade:d.Reasons=append(d.Reasons,"Upgrades disabled")
  case p.Rank(p.Cutoff)>=0&&old>=p.Rank(p.Cutoff):d.Reasons=append(d.Reasons,"Cutoff already met")
