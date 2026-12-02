@@ -32,6 +32,17 @@ jobs:
           PY
       - run: docker build -t cinr:test .
       - run: python3 tests/smoke.py
+      - name: Install browser test runtime
+        run: npm install --no-save --package-lock=false playwright@1.56.1 && npx playwright install chromium
+        working-directory: frontend
+      - run: node tests/browser.mjs
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
+          path: frontend/browser-artifacts/
+          if-no-files-found: ignore
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - run: docker buildx build --platform linux/amd64,linux/arm64 .
