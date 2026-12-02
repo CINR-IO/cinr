@@ -1,6 +1,12 @@
+FROM node:22-alpine AS webbuild
+WORKDIR /ui
+COPY frontend/ .
+RUN npm install --no-audit --no-fund && npm run build
 FROM golang:1.25-alpine AS build
 WORKDIR /src
 COPY . .
+RUN rm -rf web
+COPY --from=webbuild /ui/dist/ web/
 RUN CGO_ENABLED=0 go build -trimpath -o /cinr .
 FROM alpine:3.22
 COPY --from=build /cinr /usr/local/bin/cinr
