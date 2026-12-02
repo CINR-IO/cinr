@@ -8,8 +8,10 @@ services:
     environment:
       CINR_PASSWORD: ${CINR_PASSWORD:?set a unique password in .env}
       CINR_MEDIA_ROOT: /data
+      CINR_SECURE_COOKIE: ${CINR_SECURE_COOKIE:-false}
     volumes:
       - ./test-media:/data:ro
+      - cinr-config:/config
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -18,3 +20,5 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+volumes:
+  cinr-config:
