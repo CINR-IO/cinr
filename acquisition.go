@@ -16,10 +16,14 @@ import (
 	"sync"
 	"time"
 
-	dl "github.com/CINR-IO/cinr/internal/download"
+	"github.com/CINR-IO/cinr/internal/apps"
+	"github.com/CINR-IO/cinr/internal/apps/downloads"
+	"github.com/CINR-IO/cinr/internal/connections"
 	"github.com/CINR-IO/cinr/internal/indexer"
 	"github.com/CINR-IO/cinr/internal/mediafs"
 	"github.com/CINR-IO/cinr/internal/quality"
+	"github.com/CINR-IO/cinr/internal/secrets"
+	"github.com/CINR-IO/cinr/internal/web"
 )
 
 type acquisition struct {
@@ -28,6 +32,10 @@ type acquisition struct {
 	downloadRoot string
 	audit        func(string)
 	mu           sync.Mutex
+	conns        *connections.Store
+	box          *secrets.Box
+	// enabled reports whether a media kind is run by CINR itself.
+	enabled func(kind string) bool
 }
 type candidate struct {
 	ID       string           `json:"id"`
@@ -195,7 +203,7 @@ func (a *acquisition) search(ctx context.Context, id int64) ([]candidate, error)
 	if e != nil {
 		return nil, e
 	}
-	cs, e := configs[indexer.Config](a.db, "indexers")
+	cs, e := loadIndexers(a.db, a.box)
 	if e != nil {
 		return nil, e
 	}
@@ -240,22 +248,12 @@ func (a *acquisition) submit(ctx context.Context, key string, clientID int64) (i
 	if !d.Accepted {
 		return 0, errors.New(strings.Join(d.Reasons, "; "))
 	}
-	cs, e := configs[dl.Config](a.db, "download_clients")
+	client, selected, e := a.downloader(clientID)
 	if e != nil {
 		return 0, e
 	}
-	var selected dl.Config
-	for _, c := range cs {
-		if c.ID == clientID {
-			selected = c
-		}
-	}
-	if selected.ID == 0 || (release.Protocol == "usenet" && selected.Kind != "sabnzbd") || (release.Protocol == "torrent" && selected.Kind != "qbittorrent") {
+	if release.Protocol != downloads.Protocol(selected.App) {
 		return 0, errors.New("select a compatible download client")
-	}
-	c, e := dl.New(selected)
-	if e != nil {
-		return 0, e
 	}
 	dispatch := "CINR-" + token()
 	res, e := a.db.Exec("INSERT INTO download_queue(title_id,client,release_key,data,dispatch_name,state,created,scope_key) VALUES(?,?,?,?,?,'dispatching',?,?)", id, clientID, releaseKey(release), encode(release), dispatch, time.Now().Unix(), downloadScope(id, release.Title))
@@ -263,7 +261,7 @@ func (a *acquisition) submit(ctx context.Context, key string, clientID int64) (i
 		return 0, errors.New("release already submitted")
 	}
 	qid, _ := res.LastInsertId()
-	remote, e := c.Submit(ctx, release.URL, dispatch)
+	remote, e := client.AddURL(ctx, release.URL, dispatch, selected.Category)
 	if e != nil {
 		a.db.Exec("UPDATE download_queue SET state='uncertain',error='Submission outcome uncertain; inspect client before retrying' WHERE id=?", qid)
 		return qid, e
@@ -290,7 +288,20 @@ func (a *acquisition) queue() ([]queueEntry, error) {
 	}
 	return out, rows.Err()
 }
-func mapDownload(c dl.Config, p string, root string) (string, error) {
+
+// downloader builds the client for a connection that can accept downloads.
+func (a *acquisition) downloader(id int64) (apps.Downloader, connections.Connection, error) {
+	app, c, e := a.conns.Client(id)
+	if e != nil {
+		return nil, c, e
+	}
+	d, ok := app.(apps.Downloader)
+	if !ok {
+		return nil, c, errors.New("select a compatible download client")
+	}
+	return d, c, nil
+}
+func mapDownload(c connections.Connection, p string, root string) (string, error) {
 	if c.RemotePath != "" {
 		rel, e := filepath.Rel(c.RemotePath, p)
 		if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -381,22 +392,25 @@ func (a *acquisition) importPath(ctx context.Context, titleID int64, path string
 func (a *acquisition) poll(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	cs, e := configs[dl.Config](a.db, "download_clients")
-	if e != nil {
-		return e
-	}
 	qs, e := a.queue()
 	if e != nil {
 		return e
 	}
+	all, e := a.conns.List()
+	if e != nil {
+		return e
+	}
 	var failures []error
-	for _, cfg := range cs {
-		c, e := dl.New(cfg)
+	for _, cfg := range all {
+		if downloads.Protocol(cfg.App) == "" {
+			continue
+		}
+		c, _, e := a.downloader(cfg.ID)
 		if e != nil {
 			failures = append(failures, e)
 			continue
 		}
-		items, e := c.Items(ctx)
+		items, e := c.Jobs(ctx)
 		if e != nil {
 			failures = append(failures, e)
 			continue
@@ -410,7 +424,9 @@ func (a *acquisition) poll(ctx context.Context) error {
 				return e
 			}
 			for _, item := range items {
-				if item.Category != cfg.Category || !((remote != "" && remote == item.ID) || (remote == "" && dispatch == item.Name)) {
+				// An ID is proof enough. A name also needs the right category.
+				named := remote == "" && dispatch == item.Name && (item.Category == "" || item.Category == cfg.Category)
+				if !(remote != "" && remote == item.ID) && !named {
 					continue
 				}
 				if item.State == "failed" {
@@ -464,7 +480,7 @@ func (a *acquisition) poll(ctx context.Context) error {
 	}
 	return errors.Join(failures...)
 }
-func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(string)) {
+func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, box *secrets.Box, conns *connections.Store, enabled func(string) bool, audit func(string)) *acquisition {
 	if e := acquisitionSchema(db); e != nil {
 		panic(e)
 	}
@@ -472,9 +488,23 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 	if dr == "" {
 		dr = "/downloads"
 	}
-	a := &acquisition{db: db, root: root, downloadRoot: dr, audit: audit}
+	a := &acquisition{db: db, root: root, downloadRoot: dr, audit: audit, box: box, conns: conns, enabled: enabled}
+	conns.LocalRoot = dr
+	conns.BeforeDelete = func(id int64) error {
+		var n int
+		if e := db.QueryRow("SELECT count(*) FROM download_queue WHERE client=? AND state NOT IN ('failed','imported')", id).Scan(&n); e != nil {
+			return e
+		}
+		if n > 0 {
+			return web.Conflict("This client still has downloads in progress")
+		}
+		return nil
+	}
+	if e := sealIndexers(db, box); e != nil {
+		panic(e)
+	}
 	m.HandleFunc("GET /api/indexers", func(w http.ResponseWriter, r *http.Request) {
-		cs, e := configs[indexer.Config](db, "indexers")
+		cs, e := loadIndexers(db, box)
 		if e != nil {
 			http.Error(w, "Database error", 500)
 			return
@@ -494,7 +524,7 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 			return
 		}
 		if c.APIKey == "" && c.ID > 0 {
-			cs, _ := configs[indexer.Config](db, "indexers")
+			cs, _ := loadIndexers(db, box)
 			for _, old := range cs {
 				if old.ID == c.ID {
 					c.APIKey = old.APIKey
@@ -505,7 +535,7 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 			http.Error(w, e.Error(), 400)
 			return
 		}
-		if e := saveConfig(db, "indexers", c.ID, c); e != nil {
+		if e := saveIndexer(db, box, c); e != nil {
 			http.Error(w, e.Error(), 409)
 			return
 		}
@@ -513,7 +543,7 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 		w.WriteHeader(204)
 	})
 	m.HandleFunc("POST /api/indexers/{id}/test", func(w http.ResponseWriter, r *http.Request) {
-		cs, _ := configs[indexer.Config](db, "indexers")
+		cs, _ := loadIndexers(db, box)
 		for _, c := range cs {
 			if strconv.FormatInt(c.ID, 10) == r.PathValue("id") {
 				if e := indexer.Test(r.Context(), c); e != nil {
@@ -526,83 +556,7 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 		}
 		http.NotFound(w, r)
 	})
-	m.HandleFunc("GET /api/download-clients", func(w http.ResponseWriter, r *http.Request) {
-		cs, e := configs[dl.Config](db, "download_clients")
-		if e != nil {
-			http.Error(w, "Database error", 500)
-			return
-		}
-		for i := range cs {
-			cs[i].APIKey = ""
-			cs[i].Password = ""
-			cs[i].Username = ""
-		}
-		jsonResponse(w, cs)
-	})
-	m.HandleFunc("POST /api/download-clients", func(w http.ResponseWriter, r *http.Request) {
-		var c dl.Config
-		if !readJSON(w, r, &c) {
-			return
-		}
-		if strings.TrimSpace(c.Name) == "" || c.Category == "" {
-			http.Error(w, "Name and dedicated category required", 400)
-			return
-		}
-		if c.ID > 0 {
-			cs, _ := configs[dl.Config](db, "download_clients")
-			for _, old := range cs {
-				if old.ID == c.ID {
-					if c.APIKey == "" {
-						c.APIKey = old.APIKey
-					}
-					if c.Username == "" {
-						c.Username = old.Username
-					}
-					if c.Password == "" {
-						c.Password = old.Password
-					}
-				}
-			}
-		}
-		if _, e := dl.New(c); e != nil {
-			http.Error(w, e.Error(), 400)
-			return
-		}
-		if c.RemotePath != "" {
-			if !filepath.IsAbs(c.RemotePath) || !filepath.IsAbs(c.LocalPath) {
-				http.Error(w, "Absolute mapping paths required", 400)
-				return
-			}
-			if _, e := mediafs.Within(dr, c.LocalPath); e != nil {
-				http.Error(w, e.Error(), 400)
-				return
-			}
-		}
-		if e := saveConfig(db, "download_clients", c.ID, c); e != nil {
-			http.Error(w, e.Error(), 409)
-			return
-		}
-		audit("download client configuration updated")
-		w.WriteHeader(204)
-	})
-	m.HandleFunc("POST /api/download-clients/{id}/test", func(w http.ResponseWriter, r *http.Request) {
-		cs, _ := configs[dl.Config](db, "download_clients")
-		for _, c := range cs {
-			if strconv.FormatInt(c.ID, 10) == r.PathValue("id") {
-				client, e := dl.New(c)
-				if e == nil {
-					e = client.Test(r.Context())
-				}
-				if e != nil {
-					http.Error(w, e.Error(), 502)
-					return
-				}
-				w.WriteHeader(204)
-				return
-			}
-		}
-		http.NotFound(w, r)
-	})
+	registerDownloadClients(m, conns, audit)
 	m.HandleFunc("POST /api/media/{id}/search", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 		cs, e := a.search(r.Context(), id)
@@ -664,10 +618,15 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, audit func(s
 		defer ticker.Stop()
 		for range ticker.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			if !a.enabled("tv") && !a.enabled("movie") {
+				cancel()
+				continue
+			}
 			if e := a.poll(ctx); e != nil {
 				audit("download polling failed: " + e.Error())
 			}
 			cancel()
 		}
 	}()
+	return a
 }

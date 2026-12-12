@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	dl "github.com/CINR-IO/cinr/internal/download"
 	"github.com/CINR-IO/cinr/internal/indexer"
 	"io"
 	"net/http"
@@ -152,10 +151,8 @@ func TestAlphaFixtureAcceptance(t *testing.T) {
 	if e = saveConfig(db, "indexers", 0, indexer.Config{Name: "Fixture", URL: server.URL + "/indexer", Protocol: "usenet", Categories: []int{2000}, Enabled: true}); e != nil {
 		t.Fatal(e)
 	}
-	if e = saveConfig(db, "download_clients", 0, dl.Config{Name: "Fixture SAB", Kind: "sabnzbd", URL: server.URL + "/sab", Category: "cinr"}); e != nil {
-		t.Fatal(e)
-	}
-	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}}
+	conns := sabStore(t, db, server.URL+"/sab")
+	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}, conns: conns}
 	candidates, e := a.search(context.Background(), titleID)
 	if e != nil || len(candidates) != 1 || !candidates[0].Decision.Accepted {
 		t.Fatal(candidates, e)

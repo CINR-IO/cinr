@@ -2,9 +2,8 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	dl "github.com/CINR-IO/cinr/internal/download"
+	"github.com/CINR-IO/cinr/internal/apps/downloads"
 	"github.com/CINR-IO/cinr/internal/quality"
 	"net/http"
 	"sort"
@@ -19,7 +18,8 @@ type searchAutomation struct {
 	TorrentClient int64 `json:"torrent_client"`
 }
 
-func registerSearchAutomation(m *http.ServeMux, db *sql.DB, root string, audit func(string)) {
+func registerSearchAutomation(m *http.ServeMux, a *acquisition) {
+	db, audit := a.db, a.audit
 	var mu sync.Mutex
 	run := func(ctx context.Context) error {
 		if !mu.TryLock() {
@@ -43,11 +43,9 @@ func registerSearchAutomation(m *http.ServeMux, db *sql.DB, root string, audit f
 			}
 		}
 		rows.Close()
-		dr := "/downloads"
-		a := &acquisition{db: db, root: root, downloadRoot: dr, audit: audit}
 		for _, id := range paths {
 			t, p, e := a.title(id)
-			if e != nil {
+			if e != nil || !a.enabled(t.Kind) {
 				continue
 			}
 			missing := map[string]bool{}
@@ -127,21 +125,21 @@ func registerSearchAutomation(m *http.ServeMux, db *sql.DB, root string, audit f
 		if !readJSON(w, r, &s) {
 			return
 		}
-		clients, e := configs[dl.Config](db, "download_clients")
+		clients, e := a.conns.List()
 		if e != nil {
-			http.Error(w, e.Error(), 500)
+			http.Error(w, "Database error", 500)
 			return
 		}
 		for _, pair := range []struct {
-			id   int64
-			kind string
-		}{{s.UsenetClient, "sabnzbd"}, {s.TorrentClient, "qbittorrent"}} {
+			id       int64
+			protocol string
+		}{{s.UsenetClient, "usenet"}, {s.TorrentClient, "torrent"}} {
 			if pair.id == 0 {
 				continue
 			}
 			found := false
 			for _, c := range clients {
-				if c.ID == pair.id && c.Kind == pair.kind {
+				if c.ID == pair.id && downloads.Protocol(c.App) == pair.protocol {
 					found = true
 				}
 			}

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	dl "github.com/CINR-IO/cinr/internal/download"
+	"github.com/CINR-IO/cinr/internal/connections"
 	"github.com/CINR-IO/cinr/internal/indexer"
 	"github.com/CINR-IO/cinr/internal/quality"
 	"net/http"
@@ -48,15 +48,15 @@ func TestAcquisitionImportAndRestart(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	saveConfig(db, "download_clients", 0, dl.Config{Kind: "sabnzbd", URL: server.URL, Category: "cinr"})
+	conns := sabStore(t, db, server.URL)
 	release := indexer.Release{Title: "Example.Movie.2025.1080p.WEB-DL", GUID: "one", URL: "https://indexer.test/one", Size: 100, Protocol: "usenet"}
 	db.Exec("INSERT INTO release_candidates VALUES('candidate',1,?,unixepoch())", encode(release))
-	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}}
+	a := &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}, conns: conns}
 	if _, e := a.submit(context.Background(), "candidate", 1); e != nil {
 		t.Fatal(e)
 	}
 	// Recreate the service to prove queue state, client settings and candidates are in SQLite.
-	a = &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}}
+	a = &acquisition{db: db, root: media, downloadRoot: downloads, audit: func(string) {}, conns: conns}
 	if e := a.poll(context.Background()); e != nil {
 		t.Fatal(e)
 	}
@@ -83,7 +83,7 @@ func TestAcquisitionImportAndRestart(t *testing.T) {
 }
 func TestRemoteMappingBoundary(t *testing.T) {
 	root := t.TempDir()
-	c := dl.Config{RemotePath: "/remote/downloads", LocalPath: root}
+	c := connections.Connection{RemotePath: "/remote/downloads", LocalPath: root}
 	if _, e := mapDownload(c, "/remote/downloads-evil/file", root); e == nil {
 		t.Fatal("prefix confusion accepted")
 	}
@@ -102,9 +102,9 @@ func TestFailedDownloadCreatesBlocklist(t *testing.T) {
 		w.Write([]byte(`{"history":{"slots":[{"nzo_id":"failed1","name":"failed","status":"Failed","category":"cinr","fail_message":"repair failed"}]}}`))
 	}))
 	defer s.Close()
-	saveConfig(db, "download_clients", 0, dl.Config{Kind: "sabnzbd", URL: s.URL, Category: "cinr"})
+	conns := sabStore(t, db, s.URL)
 	db.Exec("INSERT INTO download_queue(title_id,client,release_key,data,remote_id,dispatch_name,state,created,scope_key) VALUES(1,1,'bad-release','{\"title\":\"Bad Movie\"}','failed1','dispatch','downloading',0,'1')")
-	a := &acquisition{db: db, root: t.TempDir(), downloadRoot: t.TempDir(), audit: func(string) {}}
+	a := &acquisition{db: db, root: t.TempDir(), downloadRoot: t.TempDir(), audit: func(string) {}, conns: conns}
 	if e := a.poll(context.Background()); e != nil {
 		t.Fatal(e)
 	}

@@ -23,6 +23,18 @@ func Kinds() []apps.Kind {
 	}
 }
 
+// Protocol is what an app downloads: "usenet", "torrent", or "" when it is not
+// a download client.
+func Protocol(app string) string {
+	switch app {
+	case "sabnzbd", "nzbget":
+		return "usenet"
+	case "qbittorrent", "transmission", "deluge":
+		return "torrent"
+	}
+	return ""
+}
+
 var infoHash = regexp.MustCompile(`^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$`)
 
 // torrentID rejects anything but a hash, because clients treat words such as

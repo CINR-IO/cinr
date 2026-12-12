@@ -1,0 +1,135 @@
+package main
+
+import (
+	"database/sql"
+	"io/fs"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/CINR-IO/cinr/internal/apps"
+	"github.com/CINR-IO/cinr/internal/apps/arr"
+	"github.com/CINR-IO/cinr/internal/apps/comics"
+	"github.com/CINR-IO/cinr/internal/apps/downloads"
+	"github.com/CINR-IO/cinr/internal/apps/manage"
+	"github.com/CINR-IO/cinr/internal/apps/media"
+	"github.com/CINR-IO/cinr/internal/auth"
+	"github.com/CINR-IO/cinr/internal/connections"
+	"github.com/CINR-IO/cinr/internal/modules"
+	"github.com/CINR-IO/cinr/internal/secrets"
+)
+
+type serverConfig struct {
+	root         string
+	password     string
+	publicURL    string
+	secureCookie bool
+	box          *secrets.Box
+}
+
+// catalog lists every app CINR can connect to. A new connector is added here.
+func catalog() *apps.Catalog {
+	var kinds []apps.Kind
+	for _, group := range [][]apps.Kind{downloads.Kinds(), arr.Kinds(), comics.Kinds(), manage.Kinds(), media.Kinds()} {
+		kinds = append(kinds, group...)
+	}
+	return apps.NewCatalog(kinds...)
+}
+
+// newServer wires the modules together.
+func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
+	audit := func(action string) {
+		if _, e := db.Exec("INSERT INTO audit(action,created) VALUES(?,?)", action, time.Now().Unix()); e != nil {
+			log.Print(e)
+		}
+	}
+	accounts, e := auth.New(db, cfg.secureCookie, audit)
+	if e != nil {
+		return nil, e
+	}
+	if e = accounts.EnsureAdmin(cfg.password); e != nil {
+		return nil, e
+	}
+	switches, e := modules.Load(db)
+	if e != nil {
+		return nil, e
+	}
+	conns, e := connections.Open(db, cfg.box, catalog())
+	if e != nil {
+		return nil, e
+	}
+	conns.Enabled = switches.Enabled
+
+	public := http.NewServeMux()
+	public.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if e := db.PingContext(r.Context()); e != nil {
+			http.Error(w, "Database unavailable", 503)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
+	accounts.Public(public)
+
+	private := http.NewServeMux()
+	sub, e := fs.Sub(assets, "web")
+	if e != nil {
+		return nil, e
+	}
+	private.Handle("/", http.FileServer(http.FS(sub)))
+	accounts.Private(private)
+	switches.Register(private, audit)
+	conns.Register(private, audit)
+	registerLibrary(private, db, cfg.root, switches, conns, cfg.box, audit)
+	public.Handle("/", accounts.Require(gate(switches, private)))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://image.tmdb.org; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		public.ServeHTTP(w, r)
+	}), nil
+}
+
+// Routes that only make sense while CINR runs series or films itself.
+var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/api/calendar", "/api/blocklist", "/api/search-automation", "/api/collections", "/api/migration"}
+
+var downloadRoutes = []string{"/api/indexers", "/api/download-clients"}
+
+// builtin reports whether CINR itself runs this kind of media.
+func builtin(switches *modules.Registry, kind string) bool {
+	switch kind {
+	case "tv":
+		return switches.Mode(modules.Series) == modules.Builtin
+	case "movie":
+		return switches.Mode(modules.Movies) == modules.Builtin
+	}
+	return false
+}
+
+// gate hides the routes of switched-off modules.
+func gate(switches *modules.Registry, next http.Handler) http.Handler {
+	under := func(path string, prefixes []string) bool {
+		for _, p := range prefixes {
+			if path == p || strings.HasPrefix(path, p+"/") {
+				return true
+			}
+		}
+		return false
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		off := under(path, downloadRoutes) && !switches.Enabled(modules.Downloads)
+		if under(path, builtinRoutes) {
+			off = !builtin(switches, "tv") && !builtin(switches, "movie")
+			if kind := r.URL.Query().Get("kind"); kind == "tv" || kind == "movie" {
+				off = !builtin(switches, kind)
+			}
+		}
+		if off {
+			http.Error(w, "That module is switched off", http.StatusNotFound)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
