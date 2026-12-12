@@ -81,6 +81,7 @@ func registerLibrary(secure *http.ServeMux, db *sql.DB, root string, switches *m
 	})
 	registerMetadata(secure)
 	registerTMDBKey(secure, db, box, audit)
+	registerFolders(secure, root, audit)
 	registerProviders(secure)
 	registerMigration(secure, db, root, audit)
 	enabled := func(kind string) bool { return builtin(switches, kind) && switches.Enabled(modules.Downloads) }

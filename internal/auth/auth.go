@@ -223,7 +223,7 @@ var (
 	adminOnly = []string{
 		"/api/search-automation", "/api/indexers", "/api/download-clients", "/api/migration",
 		"/api/users", "/api/metadata", "/api/audit", "/api/backup", "/api/backups",
-		"/api/apps", "/api/connections", "/api/dashboard",
+		"/api/apps", "/api/connections", "/api/dashboard", "/api/folders",
 	}
 )
 

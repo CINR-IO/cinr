@@ -260,3 +260,25 @@ func TestSeasonSearchGrabsAPackAndImportsIt(t *testing.T) {
 	f.call("POST", "/api/downloads/"+id+"/retry", "", 409)
 	f.call("DELETE", "/api/downloads/"+id, "", 204)
 }
+
+func TestFolderPickerStaysInTheMediaFolder(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	root, _ = filepath.EvalSymlinks(root)
+	mux := http.NewServeMux()
+	registerFolders(mux, root, func(string) {})
+	f := &managed{t: t, mux: mux}
+	f.post("/api/folders", map[string]any{"name": "TV"}, 200)
+	if body := f.call("GET", "/api/folders", "", 200); !strings.Contains(body, `"folders":["TV"]`) {
+		t.Fatal(body)
+	}
+	if e := os.Symlink(outside, filepath.Join(root, "link")); e != nil {
+		t.Fatal(e)
+	}
+	for _, path := range []string{outside, root + "/..", filepath.Join(root, "link"), "/etc"} {
+		f.call("GET", "/api/folders?path="+path, "", 400)
+		f.post("/api/folders", map[string]any{"path": path, "name": "x"}, 400)
+	}
+	for _, name := range []string{"..", "a/b", ".hidden", ""} {
+		f.post("/api/folders", map[string]any{"name": name}, 400)
+	}
+}
