@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -16,7 +19,9 @@ import (
 	"github.com/CINR-IO/cinr/internal/apps/media"
 	"github.com/CINR-IO/cinr/internal/auth"
 	"github.com/CINR-IO/cinr/internal/connections"
+	"github.com/CINR-IO/cinr/internal/livetv"
 	"github.com/CINR-IO/cinr/internal/modules"
+	"github.com/CINR-IO/cinr/internal/pairing"
 	"github.com/CINR-IO/cinr/internal/secrets"
 )
 
@@ -60,6 +65,23 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		return nil, e
 	}
 	conns.Enabled = switches.Enabled
+	playlists, e := livetv.New(db, cfg.box)
+	if e != nil {
+		return nil, e
+	}
+	if cfg.publicURL != "" {
+		if u, err := url.Parse(cfg.publicURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return nil, errors.New("CINR_PUBLIC_URL must be an http or https address")
+		}
+	}
+	tvs, e := pairing.New(db, playlists, cfg.publicURL, audit)
+	if e != nil {
+		return nil, e
+	}
+	tvs.LiveTV = func() bool { return switches.Enabled(modules.LiveTV) }
+	tvs.Catalogue = func() (bool, bool) { return builtin(switches, "tv"), builtin(switches, "movie") }
+	accounts.OnRemove(playlists.RemoveOwner)
+	accounts.OnRemove(tvs.RemoveOwner)
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +92,7 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		w.Write([]byte("ok"))
 	})
 	accounts.Public(public)
+	tvs.Public(public)
 
 	private := http.NewServeMux()
 	sub, e := fs.Sub(assets, "web")
@@ -80,8 +103,11 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	accounts.Private(private)
 	switches.Register(private, audit)
 	conns.Register(private, audit)
+	playlists.Register(private, audit)
+	tvs.Private(private)
 	registerLibrary(private, db, cfg.root, switches, conns, cfg.box, audit)
 	public.Handle("/", accounts.Require(gate(switches, private)))
+	go refreshPlaylists(playlists, switches)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -95,6 +121,8 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/api/calendar", "/api/blocklist", "/api/search-automation", "/api/collections", "/api/migration"}
 
 var downloadRoutes = []string{"/api/indexers", "/api/download-clients"}
+
+var liveTVRoutes = []string{"/api/playlists"}
 
 // builtin reports whether CINR itself runs this kind of media.
 func builtin(switches *modules.Registry, kind string) bool {
@@ -119,7 +147,8 @@ func gate(switches *modules.Registry, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		off := under(path, downloadRoutes) && !switches.Enabled(modules.Downloads)
+		off := under(path, downloadRoutes) && !switches.Enabled(modules.Downloads) ||
+			under(path, liveTVRoutes) && !switches.Enabled(modules.LiveTV)
 		if under(path, builtinRoutes) {
 			off = !builtin(switches, "tv") && !builtin(switches, "movie")
 			if kind := r.URL.Query().Get("kind"); kind == "tv" || kind == "movie" {
@@ -132,4 +161,19 @@ func gate(switches *modules.Registry, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refreshPlaylists reloads stale playlists while live TV is on.
+func refreshPlaylists(playlists *livetv.Service, switches *modules.Registry) {
+	for {
+		time.Sleep(time.Hour)
+		if !switches.Enabled(modules.LiveTV) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Minute)
+		if e := playlists.RefreshDue(ctx); e != nil {
+			log.Print("playlist refresh failed: ", e)
+		}
+		cancel()
+	}
 }

@@ -51,7 +51,7 @@ func restoreRequested() bool {
 	if e != nil {
 		log.Fatal(e)
 	}
-	if _, e = restored.Exec("DELETE FROM account_sessions"); e != nil {
+	if e = signOutRestored(restored); e != nil {
 		log.Fatal(e)
 	}
 	restored.Close()
@@ -81,4 +81,27 @@ func restoreRequested() bool {
 	}
 	fmt.Println("Restore complete. Restart CINR.")
 	return true
+}
+
+// signOutRestored ends every session, app token and TV pairing in a restored
+// copy, because some may have been revoked after the backup was made. Older
+// backups do not have every table.
+func signOutRestored(db *sql.DB) error {
+	for table, query := range map[string]string{
+		"account_sessions": "DELETE FROM account_sessions",
+		"api_tokens":       "DELETE FROM api_tokens",
+		"devices":          "DELETE FROM devices",
+	} {
+		var n int
+		if e := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&n); e != nil {
+			return e
+		}
+		if n == 0 {
+			continue
+		}
+		if _, e := db.Exec(query); e != nil {
+			return e
+		}
+	}
+	return nil
 }
