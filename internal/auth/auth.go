@@ -251,7 +251,12 @@ func (s *Service) Require(next http.Handler) http.Handler {
 			if strings.HasPrefix(r.URL.Path, "/api/") {
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			} else {
-				http.Redirect(w, r, "/login", http.StatusSeeOther)
+				// A TV's QR code survives signing in.
+				to := "/login"
+				if code := r.URL.Query().Get("code"); r.URL.Path == "/link" && pairCode.MatchString(code) {
+					to += "?code=" + code
+				}
+				http.Redirect(w, r, to, http.StatusSeeOther)
 			}
 			return
 		}

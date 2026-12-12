@@ -203,3 +203,18 @@ func TestUpgradeKeepsAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPairingLinkSurvivesSignIn(t *testing.T) {
+	for code, want := range map[string]string{
+		"ABCD-EFGH":            "/link?code=ABCD-EFGH",
+		"abcdefgh":             "/link?code=abcdefgh",
+		"":                     "/",
+		"//evil.example":       "/",
+		`ABCD-EFGH"><script>`:  "/",
+		"ABCD-EFGH&next=/api/": "/",
+	} {
+		if got := afterLogin(code); got != want {
+			t.Errorf("%q led to %q", code, got)
+		}
+	}
+}

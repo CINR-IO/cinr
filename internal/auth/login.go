@@ -3,25 +3,41 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/CINR-IO/cinr/internal/web"
 )
 
+var pairCode = regexp.MustCompile(`^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$`)
+
+// afterLogin is where signing in leads. Only a TV's pairing code can change it,
+// so the form cannot be used to send someone to another site.
+func afterLogin(code string) string {
+	if pairCode.MatchString(code) {
+		return "/link?code=" + code
+	}
+	return "/"
+}
+
 // writeLogin renders the sign-in page. It is served before anyone is known, so
 // it loads nothing else: no scripts, fonts or images, and no library artwork.
-func writeLogin(w http.ResponseWriter, status int, problem string) {
+func writeLogin(w http.ResponseWriter, status int, problem, code string) {
 	banner := ""
 	if problem != "" {
 		banner = `<p class="problem" role="alert">` + problem + `</p>`
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	w.Write([]byte(strings.Replace(loginPage, "<!--problem-->", banner, 1)))
+	page := strings.Replace(loginPage, "<!--problem-->", banner, 1)
+	if pairCode.MatchString(code) {
+		page = strings.Replace(page, "<!--code-->", `<input type="hidden" name="code" value="`+code+`">`, 1)
+	}
+	w.Write([]byte(page))
 }
 
 // loginFailed shows the form again with what went wrong, keeping the status.
-func loginFailed(w http.ResponseWriter, err error) {
+func loginFailed(w http.ResponseWriter, err error, code string) {
 	var failure *web.Error
 	if !errors.As(err, &failure) {
 		web.Fail(w, err)
@@ -29,9 +45,9 @@ func loginFailed(w http.ResponseWriter, err error) {
 	}
 	switch failure.Status {
 	case http.StatusUnauthorized:
-		writeLogin(w, failure.Status, "That username or password is wrong.")
+		writeLogin(w, failure.Status, "That username or password is wrong.", code)
 	case http.StatusTooManyRequests:
-		writeLogin(w, failure.Status, "Too many attempts. Wait a moment, then try again.")
+		writeLogin(w, failure.Status, "Too many attempts. Wait a moment, then try again.", code)
 	default:
 		web.Fail(w, err)
 	}
@@ -86,7 +102,8 @@ h1{font-size:30px}
 <h1>Sign in</h1>
 <p class="lead">Your films, series and live TV, on your own server.</p>
 <!--problem-->
-<form method="post">
+<form method="post" action="/login">
+<!--code-->
 <label>Username<input name="username" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
 <label>Password<input type="password" name="password" autocomplete="current-password" enterkeyhint="go" required></label>
 <button>Sign in</button>

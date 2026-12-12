@@ -100,6 +100,16 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		return nil, e
 	}
 	private.Handle("/", http.FileServer(http.FS(sub)))
+	// The address a TV shows. The web app reads the code from it.
+	private.HandleFunc("GET /link", func(w http.ResponseWriter, r *http.Request) {
+		page, e := fs.ReadFile(sub, "index.html")
+		if e != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+	})
 	accounts.Private(private)
 	switches.Register(private, audit)
 	conns.Register(private, audit)

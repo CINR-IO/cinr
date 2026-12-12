@@ -15,8 +15,8 @@ var accountName = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
 
 // Public adds the routes that work without being signed in.
 func (s *Service) Public(m *http.ServeMux) {
-	m.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
-		writeLogin(w, http.StatusOK, "")
+	m.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		writeLogin(w, http.StatusOK, "", r.URL.Query().Get("code"))
 	})
 	m.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -26,7 +26,7 @@ func (s *Service) Public(m *http.ServeMux) {
 		}
 		name := r.PostForm.Get("username")
 		if err := s.check(r, name, r.PostForm.Get("password")); err != nil {
-			loginFailed(w, err)
+			loginFailed(w, err, r.PostForm.Get("code"))
 			return
 		}
 		secret := Secret()
@@ -36,7 +36,7 @@ func (s *Service) Public(m *http.ServeMux) {
 		}
 		http.SetCookie(w, &http.Cookie{Name: Cookie, Value: secret, Path: "/", HttpOnly: true, Secure: s.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLife / time.Second)})
 		s.audit("login")
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, afterLogin(r.PostForm.Get("code")), http.StatusSeeOther)
 	})
 	// Phone, tablet and other apps sign in here and keep the token.
 	m.HandleFunc("POST /api/auth/token", web.Handler(func(w http.ResponseWriter, r *http.Request) (any, error) {
