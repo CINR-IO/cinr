@@ -1,39 +1,41 @@
 # Design
 
-CINR uses the **Cinema & Cobalt** visual language: neutral navigation and content
-surfaces, module-coloured full-width headers and consistent cobalt controls.
+The web app uses a language called **Stack**: a content app first, an admin tool second.
+Artwork carries the colour and the chrome stays quiet. The TV app keeps the Auger/Silo look.
 
-## Base palette
+## Structure
 
-| Colour | Value | Role |
+- **Home** opens on a deck of the newest titles, then rows: downloading, coming up, series,
+  films, live TV, TVs and connected apps. A row with nothing in it is not shown.
+- **Libraries** are poster grids. A title opens in a sheet: from the bottom on a phone, from the
+  side on a desktop.
+- **Navigation** is a top bar on wide screens and a bar under the thumb below 1100px.
+- Pages for switched-off modules, or ones an account cannot use, are not listed.
+
+The stack is the one recurring motif: the home deck, the sign-in artwork, and live TV channels,
+which show one card edge for each quality they carry.
+
+## Colour
+
+| Role | Night | Day |
 |---|---|---|
-| Obsidian | `#101114` | Dark background |
-| Graphite | `#20232A` | Dark surfaces |
-| Cobalt | `#315CFD` | Primary actions and selection |
-| Silver | `#B8BFC9` | Secondary text and neutral accents |
-| Porcelain | `#F5F5F0` | Light content and dark-mode foreground |
+| Background | `#000000` | `#F5F6F8` |
+| Surface | `#101217` | `#FFFFFF` |
+| Raised | `#1C1F28` | `#E9EBF0` |
+| Text | `#F3F4F7` | `#12141A` |
+| Secondary text | `#9AA1B0` | `#575E6C` |
+| Cobalt (primary action) | `#315CFD` | `#315CFD` |
 
-## Module accents
+A title without artwork gets a gradient derived from its name.
 
-| Module | Value |
-|---|---|
-| Television | `#35C5F4` |
-| Movies | `#FFC230` |
-| Indexers | `#E88B42` |
-| Downloads | `#729CF5` |
-| Discovery and collections | `#9294E8` |
-| Monitoring | `#5CD6A2` |
+## Type
 
-Additional module colours belong to the extension design and should not imply
-that those modules are implemented.
+Headings use Bricolage Grotesque (OFL-1.1), bundled with the app. Everything else uses the
+system font. The sign-in page loads nothing external and uses the system font throughout.
 
 ## Interaction requirements
 
-Support responsive desktop/mobile layouts, poster grids and light/dark/system
-appearance. Use clear labels, accessible control names, visible keyboard focus and
-suitable foreground contrast on coloured headers. Toggles and primary actions use
-cobalt consistently. WCAG AA is the accessibility target; do not describe individual
-screens as compliant without corresponding validation.
-
-Keep implementation details out of normal user workflows unless they support a
-meaningful configuration decision. Separate implemented behaviour from future design goals.
+- Sentence case. Buttons say what they do.
+- Visible keyboard focus, labelled controls, 16px inputs, safe-area padding.
+- Motion only answers a person's action, and stops with reduced motion.
+- WCAG AA is the target; do not call a screen compliant without checking it.

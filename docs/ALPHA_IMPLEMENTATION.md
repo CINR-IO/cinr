@@ -63,7 +63,7 @@ service versions are a continuing validation activity.
 Inspect the current implementation and CI before extending a module. Protocol/policy
 packages live under `internal/` (see [the backend guide](backend.md)); the built-in
 manager's persistence and HTTP workflows are still in the root package.
-Preserve the Cinema & Cobalt design and document behavioural changes.
+Follow the design in DESIGN.md and document behavioural changes.
 
 Import directories must be trusted; hostile concurrent filesystem mutations are
 outside the current threat model. Automated imports retain download sources and old

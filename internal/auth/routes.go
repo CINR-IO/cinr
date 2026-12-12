@@ -13,13 +13,10 @@ import (
 
 var accountName = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
 
-const loginPage = `<!doctype html><meta name="viewport" content="width=device-width"><title>CINR login</title><h1>cinr.</h1><form method="post"><label>Username <input name="username" value="admin" required></label><label>Password <input type="password" name="password" required></label><button>Sign in</button></form>`
-
 // Public adds the routes that work without being signed in.
 func (s *Service) Public(m *http.ServeMux) {
 	m.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write([]byte(loginPage))
+		writeLogin(w, http.StatusOK, "")
 	})
 	m.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -29,7 +26,7 @@ func (s *Service) Public(m *http.ServeMux) {
 		}
 		name := r.PostForm.Get("username")
 		if err := s.check(r, name, r.PostForm.Get("password")); err != nil {
-			web.Fail(w, err)
+			loginFailed(w, err)
 			return
 		}
 		secret := Secret()

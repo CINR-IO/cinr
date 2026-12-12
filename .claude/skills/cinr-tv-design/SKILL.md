@@ -5,7 +5,7 @@ description: Use when designing or building Cinr TV screens - the Auger/Silo loo
 
 # Cinr TV design
 
-The TV app uses the Auger/Silo look. CINR's web app keeps its own "Cinema & Cobalt" design (`DESIGN.md`).
+The TV app uses the Auger/Silo look. CINR's web app has its own design, described in `DESIGN.md`.
 Do not mix the two.
 
 ## Source of truth
