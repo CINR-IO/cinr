@@ -272,5 +272,8 @@ func (c *Catalog) All() []Kind {
 // ErrUnsupported is returned for a capability an app does not have.
 var ErrUnsupported = errors.New("this app does not support that")
 
+// ErrInvalid marks a bad value supplied by the caller.
+var ErrInvalid = errors.New("invalid")
+
 // Invalid reports a bad identifier supplied by the caller.
-func Invalid(what string) error { return fmt.Errorf("invalid %s", what) }
+func Invalid(what string) error { return fmt.Errorf("%w %s", ErrInvalid, what) }

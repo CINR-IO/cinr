@@ -1,0 +1,190 @@
+package auth
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	_ "modernc.org/sqlite"
+)
+
+const adminPassword = "a-long-admin-password"
+
+func open(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+type site struct {
+	t       *testing.T
+	handler http.Handler
+}
+
+func newSite(t *testing.T) (site, *Service) {
+	t.Helper()
+	s, err := New(open(t), false, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnsureAdmin(adminPassword); err != nil {
+		t.Fatal(err)
+	}
+	public, private := http.NewServeMux(), http.NewServeMux()
+	s.Public(public)
+	s.Private(private)
+	private.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+	public.Handle("/", s.Require(private))
+	return site{t, public}, s
+}
+
+func (s site) do(method, path, body string, header map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	for k, v := range header {
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	s.handler.ServeHTTP(w, r)
+	return w
+}
+
+func (s site) token(name, password string) map[string]string {
+	w := s.do("POST", "/api/auth/token", `{"username":"`+name+`","password":"`+password+`"}`, nil)
+	var v struct{ Token string }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &v) != nil {
+		s.t.Fatal("no token", w.Code, w.Body)
+	}
+	return map[string]string{"Authorization": "Bearer " + v.Token}
+}
+
+func TestCookieSessionNeedsActionHeader(t *testing.T) {
+	s, _ := newSite(t)
+	form := url.Values{"username": {"admin"}, "password": {adminPassword}}.Encode()
+	w := s.do("POST", "/login", form, map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
+	if w.Code != 303 || len(w.Result().Cookies()) != 1 {
+		t.Fatal("login failed", w.Code)
+	}
+	c := w.Result().Cookies()[0]
+	cookie := map[string]string{"Cookie": c.Name + "=" + c.Value}
+	if w := s.do("GET", "/api/me", "", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), `"admin"`) {
+		t.Fatal(w.Code, w.Body)
+	}
+	if w := s.do("POST", "/api/anything", "", cookie); w.Code != 403 {
+		t.Fatal("changed without the header", w.Code)
+	}
+	cookie["X-CINR-Action"] = "edit"
+	if w := s.do("POST", "/api/anything", "", cookie); w.Code != 204 {
+		t.Fatal(w.Code)
+	}
+	if w := s.do("POST", "/api/logout", "", cookie); w.Code != 204 {
+		t.Fatal(w.Code)
+	}
+	if w := s.do("GET", "/api/me", "", cookie); w.Code != 401 {
+		t.Fatal("session survived logout", w.Code)
+	}
+}
+
+func TestRoles(t *testing.T) {
+	s, _ := newSite(t)
+	admin := s.token("admin", adminPassword)
+	for _, role := range []string{Viewer, Customer} {
+		w := s.do("POST", "/api/users", `{"name":"`+role+`1","password":"a-long-password-here","role":"`+role+`"}`, admin)
+		if w.Code != 204 {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
+	viewer, customer := s.token("viewer1", "a-long-password-here"), s.token("customer1", "a-long-password-here")
+	for _, tc := range []struct {
+		method, path     string
+		viewer, customer int
+	}{
+		{"GET", "/api/media", 204, 403},
+		{"POST", "/api/media", 403, 403},
+		{"GET", "/api/connections", 403, 403},
+		{"GET", "/api/dashboard", 403, 403},
+		{"GET", "/api/users", 403, 403},
+		{"PUT", "/api/modules/series", 403, 403},
+		{"GET", "/", 204, 204},
+		{"POST", "/api/playlists", 204, 204},
+		{"GET", "/api/playlists-other", 204, 403},
+		{"DELETE", "/api/devices/1", 204, 204},
+	} {
+		if got := s.do(tc.method, tc.path, "", viewer).Code; got != tc.viewer {
+			t.Errorf("viewer %s %s = %d", tc.method, tc.path, got)
+		}
+		if got := s.do(tc.method, tc.path, "", customer).Code; got != tc.customer {
+			t.Errorf("customer %s %s = %d", tc.method, tc.path, got)
+		}
+	}
+	if w := s.do("DELETE", "/api/users/customer1", "", admin); w.Code != 204 {
+		t.Fatal(w.Code, w.Body)
+	}
+	if w := s.do("GET", "/api/me", "", customer); w.Code != 401 {
+		t.Fatal("token survived account removal", w.Code)
+	}
+}
+
+func TestTokensBelongToOneAccount(t *testing.T) {
+	s, _ := newSite(t)
+	admin := s.token("admin", adminPassword)
+	s.do("POST", "/api/users", `{"name":"v","password":"a-long-password-here","role":"viewer"}`, admin)
+	viewer := s.token("v", "a-long-password-here")
+	// Token 1 is the administrator's.
+	if w := s.do("DELETE", "/api/tokens/1", "", viewer); w.Code != 404 {
+		t.Fatal("removed someone else's token", w.Code)
+	}
+	if w := s.do("GET", "/api/tokens", "", viewer); strings.Count(w.Body.String(), `"id"`) != 1 {
+		t.Fatal(w.Body)
+	}
+}
+
+func TestPasswordGuessingIsLimited(t *testing.T) {
+	s, _ := newSite(t)
+	limited := false
+	for range 15 {
+		w := s.do("POST", "/api/auth/token", `{"username":"admin","password":"wrong"}`, nil)
+		if w.Code == 429 {
+			limited = true
+			break
+		}
+		if w.Code != 401 {
+			t.Fatal(w.Code)
+		}
+	}
+	if !limited {
+		t.Fatal("never limited")
+	}
+}
+
+func TestUpgradeKeepsAccounts(t *testing.T) {
+	db := open(t)
+	for _, q := range []string{
+		"CREATE TABLE accounts (name TEXT PRIMARY KEY, hash BLOB NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','viewer')))",
+		"INSERT INTO accounts VALUES('old','x','viewer')",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if _, err := New(db, false, func(string) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var role string
+	if err := db.QueryRow("SELECT role FROM accounts WHERE name='old'").Scan(&role); err != nil || role != Viewer {
+		t.Fatal(role, err)
+	}
+	if _, err := db.Exec("INSERT INTO accounts VALUES('c','x','customer')"); err != nil {
+		t.Fatal(err)
+	}
+}
