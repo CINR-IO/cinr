@@ -71,3 +71,32 @@ func TestFlagsDoubtfulGroups(t *testing.T) {
 		t.Fatalf("guide IDs: %+v", got)
 	}
 }
+
+func TestPinsAndKeys(t *testing.T) {
+	streams := []Stream{
+		{ID: "1", Name: "News HD", Category: "UK"},
+		{ID: "2", Name: "News SD", Category: "UK"},
+		{ID: "3", Name: "Extra", Category: "UK"},
+		{ID: "4", Name: "Extra", Category: "UK"},
+	}
+	first := Group(streams)
+	if len(first) != 3 || first[1].Key == first[2].Key {
+		t.Fatalf("%+v", first)
+	}
+	// A refresh with new stream IDs keeps the keys.
+	for i := range streams {
+		streams[i].ID += "0"
+	}
+	for i, c := range Group(streams) {
+		if c.Key != first[i].Key {
+			t.Fatal("key changed", c.Name)
+		}
+	}
+	// Separate one pair and join another.
+	streams[0].Pin, streams[1].Pin = "a", "b"
+	streams[2].Pin, streams[3].Pin = "c", "c"
+	pinned := Group(streams)
+	if len(pinned) != 3 || len(pinned[2].Versions) != 2 || pinned[2].Review != "" {
+		t.Fatalf("%+v", pinned)
+	}
+}

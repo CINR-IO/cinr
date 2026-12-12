@@ -3,8 +3,11 @@
 package channels
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +17,9 @@ type Stream struct {
 	Name     string
 	Category string
 	GuideID  string
+	// Pin overrides automatic grouping: streams with the same pin form one
+	// channel. It records a person merging or separating channels.
+	Pin string
 }
 
 // Quality is the version named at the end of a stream's name. Higher is better.
@@ -35,6 +41,9 @@ type Version struct {
 
 // Channel is what the viewer sees: one name with its versions, best first.
 type Channel struct {
+	// Key stays the same when the playlist is refreshed, so favourites and
+	// other choices can refer to it.
+	Key      string
 	Name     string
 	Category string
 	Versions []Version
@@ -76,8 +85,20 @@ func key(name, category string) string {
 func Group(streams []Stream) []Channel {
 	var out []Channel
 	tagged := map[string]int{}
+	pinned := map[string]int{}
 	for _, s := range streams {
 		name, q := split(s.Name)
+		if s.Pin != "" {
+			i, ok := pinned[s.Pin]
+			if !ok {
+				i = len(out)
+				pinned[s.Pin] = i
+				category, _ := split(s.Category)
+				out = append(out, Channel{Key: hashKey("pin", s.Pin), Name: name, Category: category})
+			}
+			out[i].Versions = append(out[i].Versions, Version{q, s})
+			continue
+		}
 		if q == Unknown {
 			out = append(out, Channel{Name: name, Category: s.Category, Versions: []Version{{q, s}}})
 			continue
@@ -88,7 +109,7 @@ func Group(streams []Stream) []Channel {
 			i = len(out)
 			tagged[k] = i
 			category, _ := split(s.Category)
-			out = append(out, Channel{Name: name, Category: category})
+			out = append(out, Channel{Key: hashKey("group", k), Name: name, Category: category})
 		}
 		out[i].Versions = append(out[i].Versions, Version{q, s})
 	}
@@ -96,6 +117,9 @@ func Group(streams []Stream) []Channel {
 		c := &out[i]
 		// Stable, so two streams of the same quality stay in order as backups.
 		slices.SortStableFunc(c.Versions, func(a, b Version) int { return int(b.Quality - a.Quality) })
+		if c.Versions[0].Stream.Pin != "" {
+			continue // a person chose this grouping
+		}
 		if c.Versions[0].Quality == Unknown {
 			if j, ok := tagged[key(c.Name, c.Category)]; ok {
 				c.Review, out[j].Review = ReviewUntagged, ReviewUntagged
@@ -106,7 +130,22 @@ func Group(streams []Stream) []Channel {
 			c.Review = ReviewGuideID
 		}
 	}
+	untagged := map[string]int{}
+	for i := range out {
+		if out[i].Key != "" {
+			continue
+		}
+		// Several streams can share a name, so number them in playlist order.
+		k := key(out[i].Name, out[i].Category)
+		untagged[k]++
+		out[i].Key = hashKey("single", k+"\x00"+strconv.Itoa(untagged[k]))
+	}
 	return out
+}
+
+func hashKey(kind, value string) string {
+	sum := sha256.Sum256([]byte(kind + "\x00" + value))
+	return hex.EncodeToString(sum[:8])
 }
 
 func differentGuideIDs(versions []Version) bool {
