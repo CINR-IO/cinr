@@ -160,7 +160,7 @@ func (s *Service) saveUser(w http.ResponseWriter, r *http.Request) (any, error) 
 	if !accountName.MatchString(v.Name) || v.Name == "admin" || len(v.Password) < 16 || len(v.Password) > 72 || !validRole {
 		return nil, web.BadRequest("Invalid account")
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(v.Password), 12)
+	hash, err := bcrypt.GenerateFromPassword([]byte(v.Password), cost)
 	if err != nil {
 		return nil, err
 	}

@@ -6,13 +6,23 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/crypto/bcrypt"
 	_ "modernc.org/sqlite"
+
+	"github.com/CINR-IO/cinr/internal/web"
 )
 
 const adminPassword = "a-long-admin-password"
+
+func TestMain(m *testing.M) {
+	cost = bcrypt.MinCost
+	os.Exit(m.Run())
+}
 
 func open(t *testing.T) *sql.DB {
 	t.Helper()
@@ -148,7 +158,9 @@ func TestTokensBelongToOneAccount(t *testing.T) {
 }
 
 func TestPasswordGuessingIsLimited(t *testing.T) {
-	s, _ := newSite(t)
+	s, service := newSite(t)
+	// No refill during the test, however slow the machine is.
+	service.byIP = web.NewLimiter(10, time.Hour)
 	limited := false
 	for range 15 {
 		w := s.do("POST", "/api/auth/token", `{"username":"admin","password":"wrong"}`, nil)

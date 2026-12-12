@@ -31,6 +31,9 @@ const (
 // Cookie is the name of the web session cookie.
 const Cookie = "cinr_session"
 
+// cost is the bcrypt work factor. Tests lower it.
+var cost = 12
+
 const (
 	sessionLife = 24 * time.Hour
 	tokenLife   = 365 * 24 * time.Hour
@@ -88,7 +91,7 @@ func New(db *sql.DB, secureCookie bool, audit func(string)) (*Service, error) {
 	}
 	// Compared against when a name does not exist, so that both cases take the
 	// same time.
-	hash, err := bcrypt.GenerateFromPassword([]byte(Secret()), 12)
+	hash, err := bcrypt.GenerateFromPassword([]byte(Secret()), cost)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +159,7 @@ func (s *Service) EnsureAdmin(password string) error {
 		if len(password) < 16 || len(password) > 72 || password == "replace-with-a-long-random-password" {
 			return errors.New("set unique CINR_PASSWORD (16–72 bytes)")
 		}
-		if hash, err = bcrypt.GenerateFromPassword([]byte(password), 12); err != nil {
+		if hash, err = bcrypt.GenerateFromPassword([]byte(password), cost); err != nil {
 			return err
 		}
 		if _, err = s.db.Exec("INSERT INTO users VALUES('admin',?)", hash); err != nil {
