@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strconv"
 	"time"
@@ -41,9 +40,9 @@ func registerProviders(m *http.ServeMux) {
 			http.Error(w, "Invalid provider query", 400)
 			return
 		}
-		key := os.Getenv("TMDB_API_KEY")
+		key := tmdbKey()
 		if key == "" {
-			http.Error(w, "Configure TMDB_API_KEY in .env and restart CINR", 503)
+			http.Error(w, "Add a TMDB key in Settings", 503)
 			return
 		}
 		v.Set("api_key", key)

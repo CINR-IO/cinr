@@ -5,16 +5,15 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 )
 
 func registerMetadata(m *http.ServeMux) {
 	m.HandleFunc("GET /api/metadata", func(w http.ResponseWriter, r *http.Request) {
-		key := os.Getenv("TMDB_API_KEY")
+		key := tmdbKey()
 		if key == "" {
-			http.Error(w, "TMDB_API_KEY not configured", 503)
+			http.Error(w, "Add a TMDB key in Settings", 503)
 			return
 		}
 		q := strings.TrimSpace(r.URL.Query().Get("q"))

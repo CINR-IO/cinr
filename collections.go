@@ -103,9 +103,9 @@ func providerMembership(ctx context.Context, kind, id, region string, provider i
 	if e != nil || n < 1 {
 		return false, nil
 	}
-	key := os.Getenv("TMDB_API_KEY")
+	key := tmdbKey()
 	if key == "" {
-		return false, errors.New("Configure TMDB_API_KEY")
+		return false, errors.New("Add a TMDB key in Settings")
 	}
 	var data struct {
 		Results map[string]struct {

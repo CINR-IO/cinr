@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -51,7 +50,7 @@ func tmdb(ctx context.Context, path string, q url.Values, out any) error {
 	if q == nil {
 		q = url.Values{}
 	}
-	q.Set("api_key", os.Getenv("TMDB_API_KEY"))
+	q.Set("api_key", tmdbKey())
 	return collectionRequest(ctx, "GET", "https://api.themoviedb.org/3", path, "", q, out)
 }
 
@@ -82,6 +81,10 @@ func registerMedia(m *http.ServeMux, db *sql.DB, root string, hooks ...added) {
 		k, q := r.URL.Query().Get("kind"), r.URL.Query().Get("q")
 		if !mediaKind(k) || strings.TrimSpace(q) == "" || len(q) > 200 {
 			http.Error(w, "Invalid search", 400)
+			return
+		}
+		if tmdbKey() == "" {
+			http.Error(w, "Add a TMDB key in Settings", 503)
 			return
 		}
 		var data json.RawMessage
