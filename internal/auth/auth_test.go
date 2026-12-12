@@ -113,6 +113,9 @@ func TestRoles(t *testing.T) {
 		}
 	}
 	viewer, customer := s.token("viewer1", "a-long-password-here"), s.token("customer1", "a-long-password-here")
+	if got := s.do("GET", "/api/playlists?owner=nobody", "", admin).Code; got != 404 {
+		t.Error("acted for a missing account", got)
+	}
 	for _, tc := range []struct {
 		method, path     string
 		viewer, customer int

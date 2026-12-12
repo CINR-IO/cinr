@@ -527,6 +527,10 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, box *secrets
 			cs, _ := loadIndexers(db, box)
 			for _, old := range cs {
 				if old.ID == c.ID {
+					if old.APIKey != "" && !sameServer(old.URL, c.URL) {
+						http.Error(w, "Enter the API key again when changing the address", 400)
+						return
+					}
 					c.APIKey = old.APIKey
 				}
 			}

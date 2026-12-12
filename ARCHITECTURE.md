@@ -9,10 +9,12 @@ embedded in the server. Docker builds target Linux AMD64 and ARM64.
 - Core services handle authentication, roles, persistence, jobs, settings and audit history.
 - Catalogue services own titles, metadata, monitoring and media-file associations.
 - Acquisition services evaluate releases and coordinate indexers, clients and imports.
-- `internal/quality`, `internal/indexer`, `internal/download` and `internal/mediafs`
-  separate protocol, policy and filesystem operations.
+- Modules can be switched off, and connectors under `internal/apps` talk to other
+  software. See [the backend guide](docs/backend.md).
+- `internal/quality`, `internal/indexer` and `internal/mediafs` separate protocol,
+  policy and filesystem operations.
 - Emby is an optional integration. It is not the source of truth for the catalogue.
-- The transfer contract provides an extension point for future drivers.
+- Download clients are connectors, shared by the manager and the dashboard.
 
 ## Storage and execution
 

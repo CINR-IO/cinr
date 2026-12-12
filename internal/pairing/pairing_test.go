@@ -32,11 +32,6 @@ func setup(t *testing.T) *fixture {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { db.Close() })
-	for _, q := range []string{"CREATE TABLE accounts(name TEXT)", "INSERT INTO accounts VALUES('ann'),('bob'),('admin')"} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
 	box, err := secrets.New(strings.Repeat("k", 32))
 	if err != nil {
 		t.Fatal(err)

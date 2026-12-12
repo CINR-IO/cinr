@@ -43,12 +43,23 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		}))
 	}
 	trusted := func(r *http.Request) bool { return auth.From(r).Role == auth.Admin }
+	// Each of these downloads from a provider, so one account cannot loop them.
+	downloads := web.NewLimiter(10, 30*time.Second)
+	allow := func(r *http.Request) error {
+		if !downloads.Allow(auth.From(r).Name) {
+			return &web.Error{Status: http.StatusTooManyRequests, Message: "Wait a moment before loading again"}
+		}
+		return nil
+	}
 	m.HandleFunc("GET /api/playlists", web.Handler(func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.List(Owner(r))
 	}))
 	m.HandleFunc("POST /api/playlists", web.Handler(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in Input
 		if err := web.Decode(w, r, &in); err != nil {
+			return nil, err
+		}
+		if err := allow(r); err != nil {
 			return nil, err
 		}
 		p, err := s.Create(r.Context(), Owner(r), in, trusted(r))
@@ -65,6 +76,9 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		if err := web.Decode(w, r, &in); err != nil {
 			return nil, err
 		}
+		if err := allow(r); err != nil {
+			return nil, err
+		}
 		return s.Update(r.Context(), owner, id, in, trusted(r))
 	})
 	handle("DELETE /api/playlists/{id}", func(_ http.ResponseWriter, _ *http.Request, owner string, id int64) (any, error) {
@@ -76,6 +90,9 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 	})
 	handle("POST /api/playlists/{id}/refresh", func(_ http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
 		if _, err := s.Get(owner, id); err != nil {
+			return nil, err
+		}
+		if err := allow(r); err != nil {
 			return nil, err
 		}
 		if err := s.Refresh(r.Context(), id); err != nil {

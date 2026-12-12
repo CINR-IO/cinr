@@ -19,19 +19,19 @@ Rules:
 
 - `device_code`: at least 128 random bits. Store only its digest.
 - `user_code`: short, no look-alike characters, about 10 minutes, single use.
-- Rate limit start, poll and code entry. CINR has no rate limiting in `auth.go` or `server.go` today.
+- Rate limit start, poll and code entry. Keep the limits in `internal/pairing` and `internal/auth`.
 - Never approve from the link alone. The person must press Approve.
 - The address in the QR code must be reachable from a phone, including on a home network.
 
 ## Fitting CINR as it is
 
-- `auth.go` expects the `cinr_session` cookie and an `X-CINR-Action` header on changes.
+- `internal/auth` expects the `cinr_session` cookie and an `X-CINR-Action` header on changes.
   TV endpoints need their own middleware; do not weaken the existing one.
-- Viewer accounts cannot make changes today. Decide explicitly whether a viewer may approve a TV.
+- Viewers and customers may pair and manage only their own TVs.
 - TV tokens are scoped to reading that device's settings. They never reach indexer, download,
   backup or user routes.
 - Each device can be listed, renamed and revoked.
-- Passwords use bcrypt cost 12, matching `server.go`.
+- Passwords use bcrypt cost 12, as in `internal/auth`.
 
 ## Stored secrets
 

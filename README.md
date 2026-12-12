@@ -31,3 +31,8 @@ responsive browser interactions and AMD64/ARM64 Docker builds.
 
 [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Features](FEATURES.md) ·
 [Roadmap](ROADMAP.md) · [Security](SECURITY.md)
+
+## Backend
+
+Modules, connected apps, live TV playlists and TV pairing are described in
+[the backend guide](docs/backend.md). The new areas have an API but no screens yet.

@@ -61,8 +61,8 @@ service versions are a continuing validation activity.
 ## Contribution guidance
 
 Inspect the current implementation and CI before extending a module. Protocol/policy
-packages live in `internal/quality`, `internal/indexer`, `internal/download` and
-`internal/mediafs`; corresponding root Go modules provide persistence and HTTP workflows.
+packages live under `internal/` (see [the backend guide](backend.md)); the built-in
+manager's persistence and HTTP workflows are still in the root package.
 Preserve the Cinema & Cobalt design and document behavioural changes.
 
 Import directories must be trusted; hostile concurrent filesystem mutations are

@@ -16,6 +16,8 @@ services:
       EMBY_URL: ${EMBY_URL:-}
       EMBY_API_KEY: ${EMBY_API_KEY:-}
       CINR_SECURE_COOKIE: ${CINR_SECURE_COOKIE:-false}
+      CINR_PUBLIC_URL: ${CINR_PUBLIC_URL:-}
+      CINR_SECRET_KEY: ${CINR_SECRET_KEY:-}
     volumes:
       - ./test-media:/data:ro
       - cinr-config:/config

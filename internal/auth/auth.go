@@ -266,6 +266,14 @@ func (s *Service) Require(next http.Handler) http.Handler {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
+		// Administrators may set things up for another account.
+		if other := r.URL.Query().Get("owner"); other != "" && user.Role == Admin {
+			var n int
+			if err := s.db.QueryRow("SELECT count(*) FROM accounts WHERE name=?", other).Scan(&n); err != nil || n != 1 {
+				http.Error(w, "Account not found", http.StatusNotFound)
+				return
+			}
+		}
 		next.ServeHTTP(w, With(r, user))
 	})
 }

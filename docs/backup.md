@@ -7,7 +7,9 @@ including manually created ones. Create a manual snapshot for immediate protecti
 Snapshots reside under `/config/backups` inside the container. Host locations depend
 on the deployment's config mount. Keep independent private copies outside that
 storage. Snapshots contain database state, not media files, and can contain service
-credentials. Protect `.env` and media/download data separately.
+credentials. Stored credentials are encrypted with `CINR_SECRET_KEY` or
+`/config/secret.key`, which snapshots do not include: keep a copy of it. Protect
+`.env` and media/download data separately.
 
 ## Offline restore
 
@@ -27,7 +29,7 @@ docker compose -p cinr -f compose.nas.yaml up -d
 ```
 
 Restore validates integrity/schema, creates a pre-restore snapshot when possible
-and revokes restored sessions. The configuration lock rejects concurrent use.
+and signs out every restored session, app token and TV. The configuration lock rejects concurrent use.
 Test recovery on isolated storage. Do not remove WAL/SHM files while CINR runs or
 copy only the live database as a substitute for a snapshot.
 

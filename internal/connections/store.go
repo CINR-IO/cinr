@@ -224,9 +224,9 @@ func (s *Store) Save(c Connection) (int64, error) {
 		if err != nil {
 			return 0, err
 		}
-		blank := c.APIKey == "" && c.Username == "" && c.Password == ""
 		// Saved credentials are not sent to a different server.
-		if blank && origin(old.URL) != origin(c.URL) && (old.APIKey != "" || old.Password != "") {
+		reused := (c.APIKey == "" && old.APIKey != "") || (c.Password == "" && old.Password != "")
+		if reused && origin(old.URL) != origin(c.URL) {
 			return 0, web.BadRequest("Enter the credentials again when changing the address")
 		}
 		if c.APIKey == "" {

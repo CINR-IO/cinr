@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/CINR-IO/cinr/internal/apps/downloads"
@@ -75,6 +76,13 @@ func registerDownloadClients(m *http.ServeMux, conns *connections.Store, audit f
 		}
 		return nil, nil
 	}))
+}
+
+// sameServer reports whether two addresses name the same scheme and host.
+func sameServer(a, b string) bool {
+	x, errX := url.Parse(a)
+	y, errY := url.Parse(b)
+	return errX == nil && errY == nil && x.Scheme == y.Scheme && strings.EqualFold(x.Host, y.Host)
 }
 
 const indexerPurpose = "indexer"

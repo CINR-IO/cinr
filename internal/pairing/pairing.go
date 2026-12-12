@@ -32,6 +32,7 @@ const (
 
 type pending struct {
 	name, platform string
+	address        string
 	userCode       string
 	owner          string
 	denied         bool
@@ -185,7 +186,7 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) (any, error) {
 	for s.byUserCode(code) != nil {
 		code = userCode()
 	}
-	s.codes[auth.Digest(secret)] = &pending{name: label(v.Name, "TV"), platform: label(v.Platform, "unknown"), userCode: code, expires: s.now().Add(codeLife)}
+	s.codes[auth.Digest(secret)] = &pending{name: label(v.Name, "TV"), platform: label(v.Platform, "unknown"), address: web.ClientIP(r), userCode: code, expires: s.now().Add(codeLife)}
 	uri := s.address(r) + "/link"
 	return Code{secret, code, uri, uri + "?code=" + code, int(codeLife / time.Second), int(interval / time.Second)}, nil
 }
@@ -270,7 +271,7 @@ func (s *Service) show(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"name": p.name, "platform": p.platform, "expires_in": int(p.expires.Sub(s.now()) / time.Second)}, nil
+	return map[string]any{"name": p.name, "platform": p.platform, "address": p.address, "expires_in": int(p.expires.Sub(s.now()) / time.Second)}, nil
 }
 
 func (s *Service) decide(approve bool) func(http.ResponseWriter, *http.Request) (any, error) {
@@ -289,13 +290,6 @@ func (s *Service) decide(approve bool) func(http.ResponseWriter, *http.Request) 
 		}
 		if approve && count >= maxDevices {
 			return nil, web.Conflict("Remove a TV before adding another")
-		}
-		var exists int
-		if err := s.db.QueryRow("SELECT count(*) FROM accounts WHERE name=?", owner).Scan(&exists); err != nil {
-			return nil, err
-		}
-		if exists == 0 {
-			return nil, web.NotFound("Account not found")
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
