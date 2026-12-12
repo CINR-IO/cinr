@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -81,9 +82,14 @@ func registerLibrary(secure *http.ServeMux, db *sql.DB, root string, switches *m
 	registerMetadata(secure)
 	registerProviders(secure)
 	registerMigration(secure, db, root, audit)
-	registerMedia(secure, db, root)
 	enabled := func(kind string) bool { return builtin(switches, kind) && switches.Enabled(modules.Downloads) }
-	acquisitions := registerAcquisition(secure, db, root, box, conns, enabled, audit)
+	var acquisitions *acquisition
+	registerMedia(secure, db, root, func(ctx context.Context, id int64, monitor string, search bool) {
+		acquisitions.afterAdd(ctx, id, monitor, search)
+	})
+	acquisitions = registerAcquisition(secure, db, root, box, conns, enabled, audit)
+	acquisitions.builtin = func(kind string) bool { return builtin(switches, kind) }
+	registerManage(secure, acquisitions)
 	registerCatalogue(secure, db, root, audit)
 	registerSearchAutomation(secure, acquisitions)
 	registerNaming(secure, db, audit)

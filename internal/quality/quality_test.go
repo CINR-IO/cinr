@@ -42,3 +42,17 @@ func TestSeriesYearAndEpisodeRanges(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestSeasonPacks(t *testing.T) {
+	for _, name := range []string{"Example.Show.S02.1080p.WEB-DL", "Example Show Season 2 1080p WEB-DL", "Example.Show.2023.S02.1080p.WEB-DL"} {
+		r := Parse(name)
+		if !r.Pack || r.Season != 2 || r.Title != "Example Show" || len(r.Episodes) != 0 || r.Quality != "WEB-DL 1080p" {
+			t.Fatalf("%s: %+v", name, r)
+		}
+	}
+	for _, name := range []string{"Example.Show.S02E01.1080p.WEB-DL", "Example.Film.2025.1080p.WEB-DL", "S2.2025.1080p.WEB-DL", "Open.Season.2.2008.1080p.WEB-DL"} {
+		if Parse(name).Pack {
+			t.Fatalf("%s is not a season pack", name)
+		}
+	}
+}

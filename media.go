@@ -29,6 +29,7 @@ type Title struct {
 	Path        string `json:"path"`
 	Profile     int64  `json:"profile"`
 	Monitored   bool   `json:"monitored"`
+	Size        int64  `json:"size"`
 }
 type QualityProfile struct {
 	ReviewRequired bool             `json:"review_required"`
@@ -53,7 +54,21 @@ func tmdb(ctx context.Context, path string, q url.Values, out any) error {
 	q.Set("api_key", os.Getenv("TMDB_API_KEY"))
 	return collectionRequest(ctx, "GET", "https://api.themoviedb.org/3", path, "", q, out)
 }
-func registerMedia(m *http.ServeMux, db *sql.DB, root string) {
+
+// validRoot reports whether path is a library folder that takes this kind.
+func validRoot(db *sql.DB, root, kind, path string) bool {
+	for _, l := range loadLibraries(db, root) {
+		if l.Path == path && (l.Kind == "mixed" || (kind == "tv" && l.Kind == "television") || (kind == "movie" && l.Kind == "movies")) {
+			return true
+		}
+	}
+	return false
+}
+
+// added runs after a title is saved: metadata first, then what was asked for.
+type added func(ctx context.Context, id int64, monitor string, search bool)
+
+func registerMedia(m *http.ServeMux, db *sql.DB, root string, hooks ...added) {
 	for _, q := range []string{"CREATE TABLE IF NOT EXISTS titles(id INTEGER PRIMARY KEY,kind TEXT,tmdb INTEGER,name TEXT,overview TEXT,poster TEXT,year TEXT,path TEXT,profile INTEGER,monitored INTEGER,UNIQUE(kind,tmdb))", "CREATE TABLE IF NOT EXISTS quality_profiles(id INTEGER PRIMARY KEY,kind TEXT,name TEXT,data TEXT,UNIQUE(kind,name))"} {
 		if _, e := db.Exec(q); e != nil {
 			log.Fatal(e)
@@ -95,23 +110,27 @@ func registerMedia(m *http.ServeMux, db *sql.DB, root string) {
 		rows.Close()
 		for i := range out {
 			out[i].FileCount, out[i].Missing = titleAvailability(db, out[i])
+			db.QueryRow("SELECT COALESCE(sum(size),0) FROM media_files WHERE title_id=?", out[i].ID).Scan(&out[i].Size)
 		}
 		send(w, out)
 	})
 	m.HandleFunc("POST /api/media", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 8192)
-		var t Title
-		if json.NewDecoder(r.Body).Decode(&t) != nil || !mediaKind(t.Kind) || t.TMDB < 1 {
+		var v struct {
+			Title
+			// Monitor is all, future or none, for series.
+			Monitor string `json:"monitor"`
+			Search  bool   `json:"search"`
+		}
+		if json.NewDecoder(r.Body).Decode(&v) != nil || !mediaKind(v.Kind) || v.TMDB < 1 || (v.Monitor != "" && v.Monitor != "all" && v.Monitor != "future" && v.Monitor != "none") {
 			http.Error(w, "Invalid title", 400)
 			return
 		}
-		valid := false
-		for _, l := range loadLibraries(db, root) {
-			if l.Path == t.Path && (l.Kind == "mixed" || (t.Kind == "tv" && l.Kind == "television") || (t.Kind == "movie" && l.Kind == "movies")) {
-				valid = true
-			}
+		t := v.Title
+		if v.Monitor == "none" {
+			t.Monitored = false
 		}
-		if !valid {
+		if !validRoot(db, root, t.Kind, t.Path) {
 			http.Error(w, "Choose a configured root folder", 400)
 			return
 		}
@@ -155,9 +174,14 @@ func registerMedia(m *http.ServeMux, db *sql.DB, root string) {
 				if e := refreshTitle(ctx, db, titleID); e != nil {
 					log.Print("initial metadata refresh failed: ", e)
 				}
+				for _, hook := range hooks {
+					hook(ctx, titleID, v.Monitor, v.Search)
+				}
 			}()
 		}
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(201)
+		json.NewEncoder(w).Encode(map[string]int64{"id": titleID})
 	})
 	m.HandleFunc("GET /api/media/{id}/details", func(w http.ResponseWriter, r *http.Request) {
 		var k string

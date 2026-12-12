@@ -118,7 +118,7 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 }
 
 // Routes that only make sense while CINR runs series or films itself.
-var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/api/calendar", "/api/blocklist", "/api/search-automation", "/api/collections", "/api/migration"}
+var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/api/calendar", "/api/blocklist", "/api/search-automation", "/api/collections", "/api/migration", "/api/wanted", "/api/files"}
 
 var downloadRoutes = []string{"/api/indexers", "/api/download-clients"}
 

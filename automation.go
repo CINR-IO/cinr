@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/CINR-IO/cinr/internal/apps/downloads"
-	"github.com/CINR-IO/cinr/internal/quality"
 	"net/http"
-	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -21,7 +21,9 @@ type searchAutomation struct {
 func registerSearchAutomation(m *http.ServeMux, a *acquisition) {
 	db, audit := a.db, a.audit
 	var mu sync.Mutex
-	run := func(ctx context.Context) error {
+	// run searches what is wanted. Scheduled runs leave a title alone for a few
+	// hours after searching it, so indexers are not asked the same thing all day.
+	run := func(ctx context.Context, now bool) error {
 		if !mu.TryLock() {
 			return nil
 		}
@@ -31,83 +33,29 @@ func registerSearchAutomation(m *http.ServeMux, a *acquisition) {
 		if db.QueryRow("SELECT value FROM settings WHERE key='search_automation'").Scan(&raw) != nil || json.Unmarshal([]byte(raw), &settings) != nil || !settings.Enabled {
 			return nil
 		}
-		var paths []int64
-		rows, e := db.Query("SELECT t.id FROM titles t WHERE t.monitored=1 ORDER BY t.id LIMIT 1000")
+		ids, e := monitoredTitles(db, "")
 		if e != nil {
 			return e
 		}
-		for rows.Next() {
-			var id int64
-			if rows.Scan(&id) == nil {
-				paths = append(paths, id)
-			}
-		}
-		rows.Close()
-		for _, id := range paths {
-			t, p, e := a.title(id)
+		for _, id := range ids {
+			t, _, e := a.title(id)
 			if e != nil || !a.enabled(t.Kind) {
 				continue
 			}
-			missing := map[string]bool{}
-			if t.Kind == "tv" {
-				eps, e := catalogueEpisodes(db, id)
-				if e != nil {
-					continue
-				}
-				for _, ep := range eps {
-					if ep.Missing {
-						missing[episodeKey(ep.Season, ep.Number)] = true
-					}
-				}
-				if len(missing) == 0 {
-					continue
-				}
-			} else {
-				var n int
-				db.QueryRow("SELECT count(*) FROM media_files WHERE title_id=?", id).Scan(&n)
-				if n > 0 {
-					continue
-				}
-			}
-			candidates, e := a.search(ctx, id)
-			if e != nil {
-				audit("automatic search failed")
+			items, e := wanted(db, id)
+			if e != nil || len(items) == 0 {
 				continue
 			}
-			sort.SliceStable(candidates, func(i, j int) bool {
-				ri, rj := p.Rank(candidates[i].Decision.Quality), p.Rank(candidates[j].Decision.Quality)
-				if ri != rj {
-					return ri > rj
-				}
-				return candidates[i].Decision.Score > candidates[j].Decision.Score
-			})
-			for _, c := range candidates {
-				if !c.Decision.Accepted {
-					continue
-				}
-				if t.Kind == "tv" {
-					r := quality.Parse(c.Release.Title)
-					allMissing := len(r.Episodes) > 0
-					for _, ep := range r.Episodes {
-						if !missing[episodeKey(r.Season, ep)] {
-							allMissing = false
-						}
-					}
-					if !allMissing {
-						continue
-					}
-				}
-				client := settings.UsenetClient
-				if c.Release.Protocol == "torrent" {
-					client = settings.TorrentClient
-				}
-				if client == 0 {
-					continue
-				}
-				if _, e = a.submit(ctx, c.ID, client); e != nil {
-					audit("automatic dispatch failed")
-				}
-				break
+			var last int64
+			db.QueryRow("SELECT searched FROM search_history WHERE title_id=?", id).Scan(&last)
+			if !now && time.Since(time.Unix(last, 0)) < searchInterval {
+				continue
+			}
+			if e = a.searchWanted(ctx, id, items); e != nil {
+				audit("automatic search failed: " + e.Error())
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
 		}
 		return nil
@@ -160,7 +108,7 @@ func registerSearchAutomation(m *http.ServeMux, a *acquisition) {
 		w.WriteHeader(204)
 	})
 	m.HandleFunc("POST /api/search-automation/run", func(w http.ResponseWriter, r *http.Request) {
-		if e := run(r.Context()); e != nil {
+		if e := run(r.Context(), true); e != nil {
 			http.Error(w, e.Error(), 500)
 			return
 		}
@@ -171,11 +119,53 @@ func registerSearchAutomation(m *http.ServeMux, a *acquisition) {
 		defer ticker.Stop()
 		for range ticker.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-			if e := run(ctx); e != nil {
+			if e := run(ctx, false); e != nil {
 				audit("automatic search cycle failed")
 			}
 			cancel()
 		}
 	}()
+}
+
+const searchInterval = 6 * time.Hour
+
+// searchWanted grabs what a title needs: a season at a time when several
+// episodes of it are wanted, otherwise one episode.
+func (a *acquisition) searchWanted(ctx context.Context, id int64, items []wantedItem) error {
+	if _, e := a.db.Exec("INSERT INTO search_history VALUES(?,?) ON CONFLICT(title_id) DO UPDATE SET searched=excluded.searched", id, time.Now().Unix()); e != nil {
+		return e
+	}
+	seasons := map[int]map[string]bool{}
+	order := []int{}
+	for _, item := range items {
+		if seasons[item.Season] == nil {
+			seasons[item.Season] = map[string]bool{}
+			order = append(order, item.Season)
+		}
+		seasons[item.Season][episodeKey(item.Season, item.Episode)] = true
+	}
+	var failures []error
+	for _, season := range order {
+		keys := seasons[season]
+		want := wholeTitle
+		if items[0].Kind == "tv" {
+			want = target{Season: season}
+			if len(keys) == 1 {
+				for k := range keys {
+					_, want.Episode = splitEpisodeKey(k)
+				}
+			}
+		}
+		if _, e := a.grab(ctx, id, want, keys); e != nil {
+			failures = append(failures, e)
+		}
+	}
+	return errors.Join(failures...)
+}
+func splitEpisodeKey(key string) (int, int) {
+	season, number, _ := strings.Cut(key, ":")
+	s, _ := strconv.Atoi(season)
+	n, _ := strconv.Atoi(number)
+	return s, n
 }
 func episodeKey(season, number int) string { return strconv.Itoa(season) + ":" + strconv.Itoa(number) }

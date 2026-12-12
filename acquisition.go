@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,8 +35,10 @@ type acquisition struct {
 	mu           sync.Mutex
 	conns        *connections.Store
 	box          *secrets.Box
-	// enabled reports whether a media kind is run by CINR itself.
+	// enabled reports whether a media kind is run by CINR and can download.
 	enabled func(kind string) bool
+	// builtin reports whether CINR itself runs this kind of media.
+	builtin func(kind string) bool
 }
 type candidate struct {
 	ID       string           `json:"id"`
@@ -47,6 +50,7 @@ type queueEntry struct {
 	TitleID  int64   `json:"title_id"`
 	Client   int64   `json:"client"`
 	Name     string  `json:"name"`
+	Title    string  `json:"title"`
 	State    string  `json:"state"`
 	Progress float64 `json:"progress"`
 	Error    string  `json:"error"`
@@ -60,6 +64,7 @@ func acquisitionSchema(db *sql.DB) error {
 		`CREATE TABLE IF NOT EXISTS release_candidates(id TEXT PRIMARY KEY,title_id INTEGER NOT NULL,data TEXT NOT NULL,created INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS download_queue(id INTEGER PRIMARY KEY,title_id INTEGER NOT NULL,client INTEGER NOT NULL,release_key TEXT UNIQUE NOT NULL,data TEXT NOT NULL,remote_id TEXT NOT NULL DEFAULT '',dispatch_name TEXT NOT NULL,state TEXT NOT NULL,progress REAL NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS media_files(id INTEGER PRIMARY KEY,title_id INTEGER NOT NULL,season INTEGER NOT NULL DEFAULT 0,episode INTEGER NOT NULL DEFAULT 0,path TEXT NOT NULL UNIQUE,quality TEXT NOT NULL,score INTEGER NOT NULL DEFAULT 0,size INTEGER NOT NULL,UNIQUE(title_id,season,episode))`,
+		`CREATE TABLE IF NOT EXISTS search_history(title_id INTEGER PRIMARY KEY,searched INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS release_blocklist(release_key TEXT PRIMARY KEY,reason TEXT NOT NULL,created INTEGER NOT NULL)`,
 	} {
 		if _, e := db.Exec(q); e != nil {
@@ -152,7 +157,8 @@ func (a *acquisition) decision(t Title, p quality.Profile, r indexer.Release) qu
 		if a.db.QueryRow("SELECT quality,score FROM media_files WHERE title_id=? AND season=0 AND episode=0", t.ID).Scan(&current, &score) == nil && current == "" {
 			unknownExisting = true
 		}
-	} else {
+	} else if !parsed.Pack {
+		// A season pack has no single current file; each file is judged on import.
 		for _, ep := range parsed.Episodes {
 			var q string
 			var s int
@@ -167,23 +173,32 @@ func (a *acquisition) decision(t Title, p quality.Profile, r indexer.Release) qu
 			}
 		}
 	}
-	d := quality.Evaluate(p, r.Title, r.Size, current, score)
+	// Size limits are per episode, so a season pack is divided by its season.
+	size := r.Size
+	if t.Kind == "tv" && parsed.Pack {
+		var n int
+		a.db.QueryRow("SELECT count(*) FROM episodes WHERE title_id=? AND season=?", t.ID, parsed.Season).Scan(&n)
+		if n > 0 {
+			size /= int64(n)
+		}
+	}
+	d := quality.Evaluate(p, r.Title, size, current, score)
 	if unknownExisting {
 		d.Reasons = append(d.Reasons, "Existing media quality is unknown; review before upgrading")
 	}
-	if reason := a.sizeDecision(t, parsed, r.Size); reason != "" {
+	if reason := a.sizeDecision(t, parsed, size); reason != "" {
 		d.Reasons = append(d.Reasons, reason)
 	}
 	if canonical(parsed.Title) != canonical(t.Name) {
 		d.Reasons = append(d.Reasons, "Release title does not match catalogue title")
 	}
-	if t.Kind == "tv" && len(parsed.Episodes) != 1 {
-		d.Reasons = append(d.Reasons, "Season packs and multi-episode releases require explicit file mapping")
+	if t.Kind == "tv" && !parsed.Pack && len(parsed.Episodes) != 1 {
+		d.Reasons = append(d.Reasons, "Multi-episode releases need manual import")
 	}
 	if t.Kind == "tv" && parsed.Year != "" && t.Year != "" && parsed.Year != t.Year {
 		d.Reasons = append(d.Reasons, "Series year does not match")
 	}
-	if t.Kind == "movie" && (len(parsed.Episodes) > 0 || (t.Year != "" && parsed.Year != t.Year)) {
+	if t.Kind == "movie" && (parsed.Pack || len(parsed.Episodes) > 0 || (t.Year != "" && parsed.Year != t.Year)) {
 		d.Reasons = append(d.Reasons, "Movie year/type does not match")
 	}
 	var n int
@@ -191,15 +206,62 @@ func (a *acquisition) decision(t Title, p quality.Profile, r indexer.Release) qu
 	if n > 0 {
 		d.Reasons = append(d.Reasons, "Release is blocklisted")
 	}
-	a.db.QueryRow("SELECT count(*) FROM download_queue WHERE scope_key=? AND state NOT IN ('failed','imported')", downloadScope(t.ID, r.Title)).Scan(&n)
-	if n > 0 {
+	if activeDownloads(a.db, t.ID, r.Title) > 0 {
 		d.Reasons = append(d.Reasons, "Media already has an active download")
 	}
 	d.Accepted = len(d.Reasons) == 0
 	return d
 }
+
+// wholeTitle searches for a title without narrowing to a season or episode.
+var wholeTitle = target{Season: -1}
+
+// target narrows a series search. Season is -1 for the whole title, and
+// Episode is 0 for a whole season.
+type target struct{ Season, Episode int }
+
+// mismatch explains why a release is not what was asked for.
+func (w target) mismatch(release string) string {
+	if w.Season < 0 {
+		return ""
+	}
+	r := quality.Parse(release)
+	if r.Season != w.Season || (!r.Pack && len(r.Episodes) == 0) {
+		return "Release is for a different season"
+	}
+	if w.Episode > 0 && (r.Pack || len(r.Episodes) != 1 || r.Episodes[0] != w.Episode) {
+		return "Release is not this episode"
+	}
+	return ""
+}
+
+// releases asks one indexer. Indexers without TV search are asked by name.
+func releases(ctx context.Context, c indexer.Config, t Title, w target) ([]indexer.Release, error) {
+	if t.Kind != "tv" || w.Season < 0 {
+		return indexer.Search(ctx, c, t.Name)
+	}
+	found, e := indexer.SearchEpisode(ctx, c, t.Name, w.Season, w.Episode)
+	if e == nil && len(found) > 0 {
+		return found, nil
+	}
+	query := fmt.Sprintf("%s S%02d", t.Name, w.Season)
+	if w.Episode > 0 {
+		query += fmt.Sprintf("E%02d", w.Episode)
+	}
+	return indexer.Search(ctx, c, query)
+}
+
 func (a *acquisition) search(ctx context.Context, id int64) ([]candidate, error) {
+	return a.searchFor(ctx, id, wholeTitle)
+}
+
+// searchFor asks every enabled indexer. One failing indexer does not hide the
+// results of the others.
+func (a *acquisition) searchFor(ctx context.Context, id int64, w target) ([]candidate, error) {
 	t, p, e := a.title(id)
+	if errors.Is(e, sql.ErrNoRows) {
+		return nil, errors.New("this title has no quality profile")
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -208,23 +270,46 @@ func (a *acquisition) search(ctx context.Context, id int64) ([]candidate, error)
 		return nil, e
 	}
 	out := []candidate{}
+	var failed error
+	answered := 0
 	for _, c := range cs {
 		if !c.Enabled {
 			continue
 		}
-		rs, e := indexer.Search(ctx, c, t.Name)
+		rs, e := releases(ctx, c, t, w)
 		if e != nil {
-			return nil, fmt.Errorf("indexer %s search failed: %w", c.Name, e)
+			failed = fmt.Errorf("indexer %s search failed: %w", c.Name, e)
+			a.audit(failed.Error())
+			continue
 		}
+		answered++
 		for _, r := range rs {
 			key := token()
 			d := a.decision(t, p, r)
+			if reason := w.mismatch(r.Title); reason != "" {
+				d.Reasons = append(d.Reasons, reason)
+				d.Accepted = false
+			}
 			if _, e = a.db.Exec("INSERT INTO release_candidates VALUES(?,?,?,?)", key, t.ID, encode(r), time.Now().Unix()); e != nil {
 				return nil, e
 			}
 			out = append(out, candidate{key, r, d})
 		}
 	}
+	if answered == 0 && failed != nil {
+		return nil, failed
+	}
+	// Best first: accepted, then quality, then custom format score.
+	sort.SliceStable(out, func(i, j int) bool {
+		x, y := out[i].Decision, out[j].Decision
+		if x.Accepted != y.Accepted {
+			return x.Accepted
+		}
+		if rx, ry := p.Rank(x.Quality), p.Rank(y.Quality); rx != ry {
+			return rx > ry
+		}
+		return x.Score > y.Score
+	})
 	a.db.Exec("DELETE FROM release_candidates WHERE created<?", time.Now().Add(-time.Hour).Unix())
 	return out, nil
 }
@@ -273,7 +358,7 @@ func (a *acquisition) submit(ctx context.Context, key string, clientID int64) (i
 	return qid, nil
 }
 func (a *acquisition) queue() ([]queueEntry, error) {
-	rows, e := a.db.Query("SELECT id,title_id,client,json_extract(data,'$.title'),state,progress,error,created FROM download_queue ORDER BY id DESC LIMIT 500")
+	rows, e := a.db.Query("SELECT q.id,q.title_id,q.client,json_extract(q.data,'$.title'),COALESCE(t.name,''),q.state,q.progress,q.error,q.created FROM download_queue q LEFT JOIN titles t ON t.id=q.title_id ORDER BY q.id DESC LIMIT 500")
 	if e != nil {
 		return nil, e
 	}
@@ -281,7 +366,7 @@ func (a *acquisition) queue() ([]queueEntry, error) {
 	out := []queueEntry{}
 	for rows.Next() {
 		var q queueEntry
-		if e = rows.Scan(&q.ID, &q.TitleID, &q.Client, &q.Name, &q.State, &q.Progress, &q.Error, &q.Created); e != nil {
+		if e = rows.Scan(&q.ID, &q.TitleID, &q.Client, &q.Name, &q.Title, &q.State, &q.Progress, &q.Error, &q.Created); e != nil {
 			return nil, e
 		}
 		out = append(out, q)
@@ -339,8 +424,7 @@ func (a *acquisition) importPath(ctx context.Context, titleID int64, path string
 			return nil
 		}
 		if d.Type().IsRegular() {
-			switch strings.ToLower(filepath.Ext(path)) {
-			case ".mkv", ".mp4", ".avi", ".m4v", ".mov":
+			if isVideo(path) && !samplePattern.MatchString(filepath.Base(path)) {
 				paths = append(paths, path)
 			}
 		}
@@ -355,6 +439,8 @@ func (a *acquisition) importPath(ctx context.Context, titleID int64, path string
 	if t.Kind == "movie" && len(paths) != 1 {
 		return errors.New("multiple movie files require manual selection")
 	}
+	expected := quality.Parse(release.Title)
+	published := 0
 	for _, src := range paths {
 		select {
 		case <-ctx.Done():
@@ -370,8 +456,7 @@ func (a *acquisition) importPath(ctx context.Context, titleID int64, path string
 			if canonical(parsed.Title) != canonical(t.Name) {
 				return errors.New("download file title does not match catalogue")
 			}
-			expected := quality.Parse(release.Title)
-			matches := false
+			matches := expected.Pack && parsed.Season == expected.Season
 			for _, n := range expected.Episodes {
 				if parsed.Season == expected.Season && parsed.Episodes[0] == n {
 					matches = true
@@ -382,12 +467,41 @@ func (a *acquisition) importPath(ctx context.Context, titleID int64, path string
 			}
 			season = parsed.Season
 			ep = parsed.Episodes[0]
+			// A pack usually holds some episodes that are already good enough.
+			if expected.Pack && !a.improves(t.ID, p, season, ep, expected.Quality) {
+				continue
+			}
 		}
 		if e = a.publishMedia(ctx, t, p, src, season, ep, release.Title, release.Size); e != nil {
 			return e
 		}
+		published++
+	}
+	if published == 0 {
+		return errors.New("nothing in this download is an upgrade")
 	}
 	return nil
+}
+
+var samplePattern = regexp.MustCompile(`(?i)(^|[. _\-])sample([. _\-]|$)`)
+
+func isVideo(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".mkv", ".mp4", ".avi", ".m4v", ".mov":
+		return true
+	}
+	return false
+}
+
+// improves reports whether a file of this quality would fill or upgrade an
+// episode.
+func (a *acquisition) improves(title int64, p quality.Profile, season, episode int, q string) bool {
+	var current string
+	if a.db.QueryRow("SELECT quality FROM media_files WHERE title_id=? AND season=? AND episode=?", title, season, episode).Scan(&current) != nil {
+		return true
+	}
+	return current != "" && p.Upgrade && p.Rank(q) > p.Rank(current) &&
+		(p.Rank(p.Cutoff) < 0 || p.Rank(current) < p.Rank(p.Cutoff))
 }
 func (a *acquisition) poll(ctx context.Context) error {
 	a.mu.Lock()
@@ -563,7 +677,12 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, box *secrets
 	registerDownloadClients(m, conns, audit)
 	m.HandleFunc("POST /api/media/{id}/search", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		cs, e := a.search(r.Context(), id)
+		want, e := requestTarget(r)
+		if e != nil {
+			http.Error(w, e.Error(), 400)
+			return
+		}
+		cs, e := a.searchFor(r.Context(), id, want)
 		if e != nil {
 			http.Error(w, e.Error(), 502)
 			return

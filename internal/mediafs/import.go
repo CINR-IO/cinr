@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -130,4 +131,73 @@ func Import(sourceRoot, destRoot, source, destination, mode string) error {
 		}
 	}
 	return nil
+}
+
+// Remove deletes one regular file inside root, then any folders it leaves
+// empty, stopping at root or a folder in keep. A file that is already gone is
+// not an error.
+func Remove(root, path string, keep ...string) error {
+	p, e := Within(root, path)
+	if e != nil {
+		return e
+	}
+	if e = resolve(p); e != nil {
+		return e
+	}
+	info, e := os.Lstat(p)
+	if os.IsNotExist(e) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("only regular files can be removed")
+	}
+	if e = os.Remove(p); e != nil {
+		return e
+	}
+	base, e := filepath.Abs(root)
+	if e != nil {
+		return e
+	}
+	for dir := filepath.Dir(p); dir != base && strings.HasPrefix(dir, base+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		if slices.Contains(keep, dir) || os.Remove(dir) != nil {
+			break // kept, or not empty
+		}
+	}
+	return nil
+}
+
+// Move renames a file inside root without ever replacing another one.
+func Move(root, from, to string, keep ...string) error {
+	src, e := Within(root, from)
+	if e != nil {
+		return e
+	}
+	dst, e := Within(root, to)
+	if e != nil {
+		return e
+	}
+	if e = resolve(src); e != nil {
+		return e
+	}
+	if e = resolve(dst); e != nil {
+		return e
+	}
+	info, e := os.Lstat(src)
+	if e != nil || !info.Mode().IsRegular() {
+		return errors.New("source must be a regular file")
+	}
+	if _, e = os.Lstat(dst); !os.IsNotExist(e) {
+		return errors.New("destination exists or is inaccessible")
+	}
+	if e = os.MkdirAll(filepath.Dir(dst), 0755); e != nil {
+		return e
+	}
+	// A hard link fails rather than replacing, which a rename would not.
+	if e = os.Link(src, dst); e != nil {
+		return fmt.Errorf("rename: %w", e)
+	}
+	return Remove(root, src, keep...)
 }

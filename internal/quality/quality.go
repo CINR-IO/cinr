@@ -12,10 +12,15 @@ type Release struct {
 	Season   int    `json:"season"`
 	Episodes []int  `json:"episodes"`
 	Year     string `json:"year"`
+	// Pack marks a whole-season release, which names a season and no episode.
+	Pack bool `json:"pack,omitempty"`
 }
 
 var episode = regexp.MustCompile(`(?i)s(\d{1,3})((?:e\d{1,4})(?:(?:-?e?)\d{1,4})*)`)
 var nums = regexp.MustCompile(`\d+`)
+
+// A year after the season marker means a film such as "Open Season 2".
+var pack = regexp.MustCompile(`(?i)[. _\-\[(](?:s|season[. _\-]?)(\d{1,2})(?:[. _\-\])]|$)`)
 var year = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
 var resolution = regexp.MustCompile(`(?i)\b(720|1080|2160)p\b`)
 
@@ -33,6 +38,14 @@ func Parse(name string) Release {
 		for _, s := range nums.FindAllString(name[m[4]:m[5]], -1) {
 			r.Episodes = append(r.Episodes, number(s))
 		}
+		r.Title = name[:m[0]]
+		if y := year.FindStringIndex(r.Title); y != nil {
+			r.Year = r.Title[y[0]:y[1]]
+			r.Title = r.Title[:y[0]]
+		}
+	} else if m := pack.FindStringSubmatchIndex(name); m != nil && !year.MatchString(name[m[1]:]) {
+		r.Pack = true
+		r.Season = number(name[m[2]:m[3]])
 		r.Title = name[:m[0]]
 		if y := year.FindStringIndex(r.Title); y != nil {
 			r.Year = r.Title[y[0]:y[1]]
@@ -144,4 +157,15 @@ func Evaluate(p Profile, name string, size int64, current string, currentScore i
 	}
 	d.Accepted = len(d.Reasons) == 0
 	return d
+}
+
+// Qualities lists every quality Parse can report, lowest first.
+func Qualities() []string {
+	out := []string{}
+	for _, resolution := range []string{"720p", "1080p", "2160p"} {
+		for _, source := range []string{"HDTV", "WEBRip", "WEB-DL", "Bluray", "Remux"} {
+			out = append(out, source+" "+resolution)
+		}
+	}
+	return out
 }

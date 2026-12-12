@@ -49,3 +49,47 @@ func TestRejectEscapesAndLinks(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestRemoveAndMoveStayInsideRoot(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	write := func(path string) string {
+		if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+			t.Fatal(e)
+		}
+		if e := os.WriteFile(path, []byte("x"), 0600); e != nil {
+			t.Fatal(e)
+		}
+		return path
+	}
+	keep := write(filepath.Join(outside, "keep.mkv"))
+	if Remove(root, keep) == nil {
+		t.Fatal("removed a file outside the root")
+	}
+	if e := os.Symlink(outside, filepath.Join(root, "link")); e != nil {
+		t.Fatal(e)
+	}
+	if Remove(root, filepath.Join(root, "link", "keep.mkv")) == nil {
+		t.Fatal("removed through a symlink")
+	}
+	a := write(filepath.Join(root, "Show", "Season 01", "a.mkv"))
+	b := write(filepath.Join(root, "b.mkv"))
+	if Move(root, a, b) == nil {
+		t.Fatal("replaced an existing file")
+	}
+	moved := filepath.Join(root, "Show", "c.mkv")
+	if e := Move(root, a, moved); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(filepath.Join(root, "Show", "Season 01")); !os.IsNotExist(e) {
+		t.Fatal("empty folder kept")
+	}
+	if e := Remove(root, moved); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(root); e != nil {
+		t.Fatal("root removed")
+	}
+	if _, e := os.Stat(keep); e != nil {
+		t.Fatal("outside file lost")
+	}
+}

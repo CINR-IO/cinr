@@ -88,7 +88,22 @@ func Test(ctx context.Context, c Config) error {
 	return nil
 }
 func Search(ctx context.Context, c Config, query string) ([]Release, error) {
-	q := url.Values{"t": {"search"}, "q": {query}, "limit": {"100"}, "extended": {"1"}}
+	return search(ctx, c, url.Values{"t": {"search"}, "q": {query}})
+}
+
+// SearchEpisode asks for one season of a series, or one episode when episode
+// is above zero.
+func SearchEpisode(ctx context.Context, c Config, series string, season, episode int) ([]Release, error) {
+	q := url.Values{"t": {"tvsearch"}, "q": {series}, "season": {strconv.Itoa(season)}}
+	if episode > 0 {
+		q.Set("ep", strconv.Itoa(episode))
+	}
+	return search(ctx, c, q)
+}
+
+func search(ctx context.Context, c Config, q url.Values) ([]Release, error) {
+	q.Set("limit", "100")
+	q.Set("extended", "1")
 	cats := []string{}
 	for _, cat := range c.Categories {
 		cats = append(cats, strconv.Itoa(cat))

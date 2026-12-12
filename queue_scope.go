@@ -13,8 +13,29 @@ func downloadScope(title int64, name string) string {
 	scope := strconv.FormatInt(title, 10)
 	if len(r.Episodes) == 1 {
 		scope += ":" + episodeKey(r.Season, r.Episodes[0])
+	} else if r.Pack {
+		scope = packScope(title, r.Season)
 	}
 	return scope
+}
+func packScope(title int64, season int) string {
+	return strconv.FormatInt(title, 10) + ":" + strconv.Itoa(season) + ":pack"
+}
+
+// activeDownloads counts unfinished downloads covering the same media as a
+// release. A season pack and its episodes cover each other.
+func activeDownloads(db *sql.DB, title int64, name string) int {
+	r := quality.Parse(name)
+	where, args := "scope_key=?", []any{downloadScope(title, name)}
+	switch {
+	case r.Pack:
+		where, args = "scope_key LIKE ?", []any{strconv.FormatInt(title, 10) + ":" + strconv.Itoa(r.Season) + ":%"}
+	case len(r.Episodes) == 1:
+		where, args = "scope_key IN (?,?)", []any{downloadScope(title, name), packScope(title, r.Season)}
+	}
+	var n int
+	db.QueryRow("SELECT count(*) FROM download_queue WHERE "+where+" AND state NOT IN ('failed','imported')", args...).Scan(&n)
+	return n
 }
 func queueScopeSchema(db *sql.DB) error {
 	rows, e := db.Query("PRAGMA table_info(download_queue)")
