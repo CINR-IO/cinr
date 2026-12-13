@@ -51,6 +51,9 @@ type Service struct {
 
 	// LiveTV reports whether the live TV module is on.
 	LiveTV func() bool
+	// Relay gives a TV its own link for an address on a playlist that goes
+	// through a VPN. Without it such channels have no address at all.
+	Relay func(base string, device, playlist int64, upstream string) string
 	// Catalogue reports whether CINR runs series or films itself.
 	Catalogue func() (series, movies bool)
 

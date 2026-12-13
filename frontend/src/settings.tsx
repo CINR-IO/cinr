@@ -20,6 +20,7 @@ const about: Record<string, string> = {
   management: 'Tdarr, Cleanuparr and Reclaimerr.',
   players: 'Jellyfin, Emby and Silo.',
   livetv: 'Playlists, TV guide and TV pairing.',
+  vpn: 'Send a playlist and its streams through your own WireGuard VPN. Set it up under Live TV.',
 };
 
 function Modules({modules, changed}: {modules: Module[]; changed: () => void}) {

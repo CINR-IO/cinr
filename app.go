@@ -22,7 +22,10 @@ import (
 	"github.com/CINR-IO/cinr/internal/livetv"
 	"github.com/CINR-IO/cinr/internal/modules"
 	"github.com/CINR-IO/cinr/internal/pairing"
+	"github.com/CINR-IO/cinr/internal/relay"
 	"github.com/CINR-IO/cinr/internal/secrets"
+	"github.com/CINR-IO/cinr/internal/vpn"
+	"github.com/CINR-IO/cinr/internal/web"
 )
 
 type serverConfig struct {
@@ -90,6 +93,30 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	}
 	tvs.LiveTV = func() bool { return switches.Enabled(modules.LiveTV) }
 	tvs.Catalogue = func() (bool, bool) { return builtin(switches, "tv"), builtin(switches, "movie") }
+	locations, e := vpn.New(db, cfg.box)
+	if e != nil {
+		return nil, e
+	}
+	locations.Enabled = func() bool { return switches.Enabled(modules.VPN) }
+	locations.UsedBy = playlists.UsingVPN
+	playlists.Tunnel = locations.Transport
+	streams := relay.New(cfg.box)
+	streams.Route = func(ctx context.Context, device, playlist int64) (http.RoundTripper, error) {
+		gone := &web.Error{Status: http.StatusNotFound, Message: "This stream link no longer works"}
+		if !switches.Enabled(modules.LiveTV) {
+			return nil, gone
+		}
+		owner, err := tvs.Owner(device)
+		if err != nil {
+			return nil, gone
+		}
+		p, err := playlists.Get(owner, playlist)
+		if err != nil || p.VPN == 0 {
+			return nil, gone
+		}
+		return playlists.Route(ctx, p.VPN)
+	}
+	tvs.Relay = streams.Link
 	accounts.OnRemove(playlists.RemoveOwner)
 	accounts.OnRemove(tvs.RemoveOwner)
 
@@ -103,6 +130,7 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	})
 	accounts.Public(public)
 	tvs.Public(public)
+	streams.Register(public)
 
 	private := http.NewServeMux()
 	sub, e := fs.Sub(assets, "web")
@@ -125,6 +153,7 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	conns.Register(private, audit)
 	playlists.Register(private, audit)
 	tvs.Private(private)
+	locations.Register(private, audit)
 	registerLibrary(private, db, cfg.root, switches, conns, cfg.box, audit)
 	public.Handle("/", accounts.Require(gate(switches, private)))
 	go refreshPlaylists(playlists, switches)
@@ -143,6 +172,8 @@ var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/ap
 var downloadRoutes = []string{"/api/indexers", "/api/download-clients"}
 
 var liveTVRoutes = []string{"/api/playlists"}
+
+var vpnRoutes = []string{"/api/vpn"}
 
 // builtin reports whether CINR itself runs this kind of media.
 func builtin(switches *modules.Registry, kind string) bool {
@@ -168,7 +199,8 @@ func gate(switches *modules.Registry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		off := under(path, downloadRoutes) && !switches.Enabled(modules.Downloads) ||
-			under(path, liveTVRoutes) && !switches.Enabled(modules.LiveTV)
+			under(path, liveTVRoutes) && !switches.Enabled(modules.LiveTV) ||
+			under(path, vpnRoutes) && !switches.Enabled(modules.VPN)
 		if under(path, builtinRoutes) {
 			off = !builtin(switches, "tv") && !builtin(switches, "movie")
 			if kind := r.URL.Query().Get("kind"); kind == "tv" || kind == "movie" {

@@ -19,6 +19,7 @@ and remaining limitations. Use isolated media and download directories during ev
   permissions, configuration, integrations, updates and recovery.
 - [Isolated development deployment](docs/development-deployment.md): disposable test storage.
 - [Backup and restore](docs/backup.md): database snapshots and offline recovery.
+- [VPN for live TV](docs/VPN.md): send playlists and streams through your own WireGuard VPN.
 
 Examples use placeholder hostnames and configurable storage locations. Replace
 placeholders with values appropriate to the deployment. Container paths such as

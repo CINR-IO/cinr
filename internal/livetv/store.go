@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -45,6 +46,7 @@ type Playlist struct {
 	HasGuide       bool   `json:"has_guide"`
 	Refreshed      int64  `json:"refreshed"`
 	Error          string `json:"error,omitempty"`
+	VPN            int64  `json:"vpn"` // VPN location, 0 for a direct connection
 }
 
 // Input creates or changes a playlist. Blank fields keep what is saved.
@@ -56,6 +58,8 @@ type Input struct {
 	Password string `json:"password"`
 	GuideURL string `json:"guide_url"`
 	Format   string `json:"format"`
+	// VPN is used when creating, so the first download already goes through it.
+	VPN int64 `json:"vpn"`
 }
 
 // Service stores playlists.
@@ -63,6 +67,10 @@ type Service struct {
 	db  *sql.DB
 	box *secrets.Box
 	now func() time.Time
+
+	// Tunnel returns the way through a VPN location. Without it, a playlist set
+	// to use one cannot load.
+	Tunnel func(ctx context.Context, location int64) (http.RoundTripper, error)
 
 	// slots limits how many large downloads run at once.
 	slots chan struct{}
@@ -93,6 +101,14 @@ func New(db *sql.DB, box *secrets.Box) (*Service, error) {
 			return nil, err
 		}
 	}
+	if err = db.QueryRow("SELECT count(*) FROM pragma_table_info('playlists') WHERE name='vpn'").Scan(&has); err != nil {
+		return nil, err
+	}
+	if has == 0 {
+		if _, err = db.Exec("ALTER TABLE playlists ADD COLUMN vpn INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return nil, err
+		}
+	}
 	return &Service{db: db, box: box, now: time.Now, slots: make(chan struct{}, 2), busy: map[int64]bool{}}, err
 }
 
@@ -116,7 +132,7 @@ func (s *Service) source(sealed string) (source, error) {
 	return out, json.Unmarshal([]byte(plain), &out)
 }
 
-const summary = "SELECT id,name,kind,source,channel_count,stream_count,max_connections,guide IS NOT NULL,refreshed,error FROM playlists"
+const summary = "SELECT id,name,kind,source,channel_count,stream_count,max_connections,guide IS NOT NULL,refreshed,error,vpn FROM playlists"
 
 func (s *Service) query(where string, args ...any) ([]Playlist, error) {
 	rows, err := s.db.Query(summary+" "+where+" ORDER BY id", args...)
@@ -128,7 +144,7 @@ func (s *Service) query(where string, args ...any) ([]Playlist, error) {
 	for rows.Next() {
 		var p Playlist
 		var sealed string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &sealed, &p.Channels, &p.Streams, &p.MaxConnections, &p.HasGuide, &p.Refreshed, &p.Error); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &sealed, &p.Channels, &p.Streams, &p.MaxConnections, &p.HasGuide, &p.Refreshed, &p.Error, &p.VPN); err != nil {
 			return nil, err
 		}
 		src, err := s.source(sealed)
@@ -238,7 +254,7 @@ func (s *Service) Create(ctx context.Context, owner string, in Input, trusted bo
 	if err != nil {
 		return Playlist{}, err
 	}
-	res, err := s.db.Exec("INSERT INTO playlists(owner,name,kind,source,trusted) VALUES(?,?,?,?,?)", owner, name, in.Kind, sealed, trusted)
+	res, err := s.db.Exec("INSERT INTO playlists(owner,name,kind,source,trusted,vpn) VALUES(?,?,?,?,?,?)", owner, name, in.Kind, sealed, trusted, in.VPN)
 	if err != nil {
 		return Playlist{}, err
 	}
@@ -330,12 +346,55 @@ func unpack(data []byte, v any) error {
 	return json.NewDecoder(io.LimitReader(z, 1<<30)).Decode(v)
 }
 
+// SetVPN chooses how a playlist is reached, then reloads it that way.
+func (s *Service) SetVPN(ctx context.Context, owner string, id, location int64) (Playlist, error) {
+	res, err := s.db.Exec("UPDATE playlists SET vpn=? WHERE id=? AND owner=?", location, id, owner)
+	if err != nil {
+		return Playlist{}, err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return Playlist{}, web.NotFound("Playlist not found")
+	}
+	s.tryRefresh(ctx, id)
+	return s.Get(owner, id)
+}
+
+// UsingVPN names the playlists set to a VPN location.
+func (s *Service) UsingVPN(location int64) ([]string, error) {
+	rows, err := s.db.Query("SELECT name FROM playlists WHERE vpn=? ORDER BY id", location)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// Route is how a playlist's provider is reached: nil for a direct connection.
+// A VPN that cannot be used is an error, never a direct connection instead.
+func (s *Service) Route(ctx context.Context, location int64) (http.RoundTripper, error) {
+	if location == 0 {
+		return nil, nil
+	}
+	if s.Tunnel == nil {
+		return nil, errors.New("this playlist needs a VPN, and none is available")
+	}
+	return s.Tunnel(ctx, location)
+}
+
 // load downloads a playlist and its guide.
-func (s *Service) load(ctx context.Context, kind string, src source, reach outbound.Reach, picked []string) (streams []entry, connections int, guide map[string][]Programme, directory []guideChannel, guideErr, err error) {
-	guideURL, guideReach := src.GuideURL, reach
+func (s *Service) load(ctx context.Context, kind string, src source, via route, picked []string) (streams []entry, connections int, guide map[string][]Programme, directory []guideChannel, guideErr, err error) {
+	guideURL, guideVia := src.GuideURL, via
 	switch kind {
 	case Xtream:
-		if streams, connections, err = fetchXtream(ctx, src, reach); err != nil {
+		if streams, connections, err = fetchXtream(ctx, src, via); err != nil {
 			return
 		}
 		if guideURL == "" {
@@ -343,7 +402,7 @@ func (s *Service) load(ctx context.Context, kind string, src source, reach outbo
 		}
 	default:
 		var body io.ReadCloser
-		if body, err = open(ctx, src.URL, reach); err != nil {
+		if body, err = open(ctx, src.URL, via); err != nil {
 			return
 		}
 		var listed string
@@ -359,7 +418,7 @@ func (s *Service) load(ctx context.Context, kind string, src source, reach outbo
 			a, ok1 := webURL(listed)
 			b, ok2 := webURL(src.URL)
 			if !ok1 || !ok2 || !strings.EqualFold(a.Host, b.Host) {
-				guideReach = outbound.Public
+				guideVia.reach = outbound.Public
 			}
 		}
 	}
@@ -381,7 +440,7 @@ func (s *Service) load(ctx context.Context, kind string, src source, reach outbo
 	if guideURL == "" {
 		return
 	}
-	body, openErr := open(ctx, guideURL, guideReach)
+	body, openErr := open(ctx, guideURL, guideVia)
 	if openErr != nil {
 		guideErr = openErr
 		return
@@ -421,7 +480,8 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	}
 	var kind, sealed, rawChoices string
 	var trusted bool
-	if err := s.db.QueryRow("SELECT kind,source,trusted,choices FROM playlists WHERE id=?", id).Scan(&kind, &sealed, &trusted, &rawChoices); err != nil {
+	var location int64
+	if err := s.db.QueryRow("SELECT kind,source,trusted,choices,vpn FROM playlists WHERE id=?", id).Scan(&kind, &sealed, &trusted, &rawChoices, &location); err != nil {
 		return err
 	}
 	src, err := s.source(sealed)
@@ -442,7 +502,15 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 			picked = append(picked, v.Guide)
 		}
 	}
-	streams, connections, guide, directory, guideErr, err := s.load(ctx, kind, src, reach, picked)
+	var streams []entry
+	var connections int
+	var guide map[string][]Programme
+	var directory []guideChannel
+	var guideErr error
+	tunnel, err := s.Route(ctx, location)
+	if err == nil {
+		streams, connections, guide, directory, guideErr, err = s.load(ctx, kind, src, route{reach, tunnel}, picked)
+	}
 	if err == nil && len(streams) == 0 {
 		err = errors.New("no live channels were found")
 	}

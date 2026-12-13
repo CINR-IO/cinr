@@ -127,7 +127,7 @@ function App() {
       {current === 'downloads' && <DownloadsPage own={own && downloads}/>}
       {current === 'files' && <Files admin={admin}/>}
       {current === 'calendar' && <Calendar own={builtin.tv} admin={admin}/>}
-      {(current === 'livetv' || current === 'link') && <LiveTV key={current} liveTV={liveTV} code={current === 'link' ? pairCode : undefined}/>}
+      {(current === 'livetv' || current === 'link') && <LiveTV key={current} liveTV={liveTV} vpn={admin && on('vpn') !== 'off'} code={current === 'link' ? pairCode : undefined}/>}
       {current === 'discover' && <Providers/>}
       {current === 'collections' && <Collections/>}
       {current === 'health' && <Health/>}

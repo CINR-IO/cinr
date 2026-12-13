@@ -62,6 +62,9 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		if err := allow(r); err != nil {
 			return nil, err
 		}
+		if err := s.mayUseVPN(r, in.VPN); err != nil {
+			return nil, err
+		}
 		p, err := s.Create(r.Context(), Owner(r), in, trusted(r))
 		if err == nil {
 			audit("playlist added for " + Owner(r))
@@ -87,6 +90,28 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		}
 		audit("playlist removed for " + owner)
 		return nil, nil
+	})
+	handle("POST /api/playlists/{id}/vpn", func(w http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
+		var v struct {
+			Location int64 `json:"location"`
+		}
+		if err := web.Decode(w, r, &v); err != nil {
+			return nil, err
+		}
+		if auth.From(r).Role != auth.Admin {
+			return nil, &web.Error{Status: http.StatusForbidden, Message: "Only an administrator can change the VPN"}
+		}
+		if err := s.mayUseVPN(r, v.Location); err != nil {
+			return nil, err
+		}
+		if err := allow(r); err != nil {
+			return nil, err
+		}
+		p, err := s.SetVPN(r.Context(), owner, id, v.Location)
+		if err == nil {
+			audit("playlist connection changed for " + owner)
+		}
+		return p, err
 	})
 	handle("POST /api/playlists/{id}/refresh", func(_ http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
 		if _, err := s.Get(owner, id); err != nil {
@@ -185,4 +210,17 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		from, to := GuideWindow(r)
 		return s.Guide(owner, id, from, to)
 	})
+}
+
+// mayUseVPN lets only an administrator put a playlist on a VPN location, since
+// it is their VPN account and their bandwidth.
+func (s *Service) mayUseVPN(r *http.Request, location int64) error {
+	if location == 0 {
+		return nil
+	}
+	if auth.From(r).Role != auth.Admin {
+		return &web.Error{Status: http.StatusForbidden, Message: "Only an administrator can choose a VPN"}
+	}
+	_, err := s.Route(r.Context(), location)
+	return err
 }

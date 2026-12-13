@@ -51,6 +51,9 @@ func allowed(address string, reach Reach) bool {
 	return true
 }
 
+// IsPublic reports whether an address is on the public internet.
+func IsPublic(ip netip.Addr) bool { return allowed(netip.AddrPortFrom(ip, 1).String(), Public) }
+
 // HTTPClient returns a client that enforces reach on every connection.
 func HTTPClient(reach Reach, timeout time.Duration) *http.Client {
 	dialer := &net.Dialer{

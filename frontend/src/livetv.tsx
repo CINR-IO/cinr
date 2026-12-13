@@ -2,38 +2,41 @@ import React, {useEffect, useState} from 'react';
 import {api, useAction, useLoad} from './api';
 import {Channels} from './channels';
 import {Confirm, Notice, Sheet} from './ui';
+import {Connection, VPN, type Location} from './vpn';
 
-type Playlist = {id: number; name: string; kind: string; host: string; username?: string; channels: number; streams: number; max_connections?: number; has_guide: boolean; refreshed: number; error?: string};
+type Playlist = {id: number; name: string; kind: string; host: string; username?: string; channels: number; streams: number; max_connections?: number; has_guide: boolean; refreshed: number; error?: string; vpn: number};
 type TV = {id: number; name: string; platform: string; seen: number};
 type Server = {id: number; kind: string; name: string; url: string};
 
 const when = (seconds: number) => seconds ? new Date(seconds * 1000).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : 'never';
 const platforms: Record<string, string> = {tizen: 'Samsung', webos: 'LG', androidtv: 'Android TV', firetv: 'Fire TV', tvos: 'Apple TV'};
 const platform = (id: string) => platforms[id] ?? id;
-const views = [['playlists', 'Playlists'], ['tvs', 'TVs'], ['servers', 'Media servers']] as const;
+const views = [['playlists', 'Playlists'], ['tvs', 'TVs'], ['servers', 'Media servers'], ['vpn', 'VPN']] as const;
 
-export function LiveTV({liveTV, code}: {liveTV: boolean; code?: string}) {
+export function LiveTV({liveTV, vpn = false, code}: {liveTV: boolean; vpn?: boolean; code?: string}) {
   const [chosen, setView] = useState<string | null>(code ? 'tvs' : null);
   // Whether Live TV is on is not known until the modules have loaded.
   const view = chosen ?? (liveTV ? 'playlists' : 'tvs');
   return <section className="livetv">
     <div className="page-head"><h1>{liveTV ? 'Live TV' : 'Your TVs'}</h1></div>
     <div className="chips tabs" role="group" aria-label="Live TV view">
-      {views.filter(v => liveTV || v[0] !== 'playlists').map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}
+      {views.filter(v => v[0] === 'vpn' ? liveTV && vpn : liveTV || v[0] !== 'playlists').map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}
     </div>
-    {view === 'playlists' && <Playlists/>}
+    {view === 'playlists' && <Playlists vpn={vpn}/>}
     {view === 'tvs' && <TVs code={code}/>}
     {view === 'servers' && <Servers/>}
+    {view === 'vpn' && vpn && <VPN/>}
   </section>;
 }
 
-function Playlists() {
+function Playlists({vpn}: {vpn: boolean}) {
   const {data, reload} = useLoad<Playlist[]>('/api/playlists');
+  const locations = useLoad<Location[]>(vpn ? '/api/vpn' : null).data ?? [];
   const [form, setForm] = useState<any>(null);
   const [open, setOpen] = useState<Playlist | null>(null);
   const [removing, setRemoving] = useState<Playlist | null>(null);
   const {message, failed, busy, run} = useAction();
-  const blank = {id: 0, name: '', kind: 'xtream', url: '', username: '', password: '', guide_url: ''};
+  const blank = {id: 0, name: '', kind: 'xtream', url: '', username: '', password: '', guide_url: '', vpn: 0};
   const edit = form ?? (data && !data.length ? blank : null);
   return <>
     <Notice message={message} failed={failed}/>
@@ -42,6 +45,14 @@ function Playlists() {
       <p className="meta">{p.channels} channels from {p.streams} streams. {p.host}</p>
       <p className="meta">Updated {when(p.refreshed)}{p.has_guide ? ', with TV guide' : ''}</p>
       {p.error && <p className="reason">{p.error}</p>}
+      {locations.length > 0
+        ? <Connection locations={locations} value={p.vpn} disabled={busy} onChange={location => run(async () => {
+          const saved = await api<Playlist>(`/api/playlists/${p.id}/vpn`, {location});
+          await reload();
+          if (saved.error) throw Error(saved.error);
+          return location ? `${p.name} now goes through ${locations.find(l => l.id === location)?.name}. Reload channels on your TVs.` : `${p.name} now connects directly. Reload channels on your TVs.`;
+        })}/>
+        : p.vpn > 0 && <p className="meta">Set to use a VPN</p>}
       <div className="actions">
         <button className="button primary" onClick={() => setOpen(p)}>Channels</button>
         <button className="button" disabled={busy} onClick={() => run(async () => { await api(`/api/playlists/${p.id}/refresh`, {}); await reload(); return p.name + ' updated'; })}>Refresh</button>
@@ -68,6 +79,7 @@ function Playlists() {
           <label>Password<input type="password" autoComplete="new-password" placeholder={edit.id ? 'Leave blank to keep' : ''} value={edit.password} onChange={e => setForm({...edit, password: e.target.value})}/></label>
         </>}
         <label>TV guide link (optional)<input inputMode="url" autoCapitalize="none" value={edit.guide_url} onChange={e => setForm({...edit, guide_url: e.target.value})}/></label>
+        {!edit.id && locations.length > 0 && <Connection locations={locations} value={edit.vpn} onChange={location => setForm({...edit, vpn: location})}/>}
       </div>
       <div className="actions"><button className="button primary" disabled={busy}>{busy ? 'Loading channels…' : 'Save playlist'}</button>{form && <button type="button" className="button" onClick={() => setForm(null)}>Cancel</button>}</div>
     </form>}

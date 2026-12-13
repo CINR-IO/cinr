@@ -34,6 +34,7 @@ const (
 	Management = "management"
 	Players    = "players"
 	LiveTV     = "livetv"
+	VPN        = "vpn"
 )
 
 // Module is one switchable area.
@@ -54,6 +55,7 @@ var defaults = []Module{
 	{Management, "Library management", Off, []Mode{Off, Connected}},
 	{Players, "Media players", Connected, []Mode{Off, Connected}},
 	{LiveTV, "Live TV", Builtin, []Mode{Off, Builtin}},
+	{VPN, "VPN for live TV", Off, []Mode{Off, Builtin}},
 }
 
 const key = "modules"
