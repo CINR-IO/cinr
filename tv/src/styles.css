@@ -11,7 +11,10 @@ body.playing #av, body.playing #video { visibility: visible; }
 #video[hidden] { display: none; }
 #screen { position: relative; width: 1920px; height: 1080px; }
 .hidden { display: none !important; }
-.wordmark { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; }
+.wordmark { display: block; height: 54px; }
+.wordmark.big { height: 120px; margin-bottom: 40px; }
+.center .wordmark { margin-left: auto; margin-right: auto; }
+.pair-text .wordmark { margin-left: 0; }
 .hint, .note { color: rgba(237, 237, 237, 0.6); }
 
 .button { display: inline-block; padding: 18px 36px; border-radius: 40px; background: rgba(255, 255, 255, 0.14); font-weight: 600; white-space: nowrap; }

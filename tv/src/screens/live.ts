@@ -3,7 +3,7 @@ import type {Category, Channel, Config, Playlist, Programme} from '../api';
 import {api, go, save, saved} from '../app';
 import {clock, groups, progress, schedule, type Group} from '../logic';
 import {exitApp, isBack, Key} from '../platform';
-import {fill, h, List, type Screen} from '../ui';
+import {fill, h, List, wordmark, type Screen} from '../ui';
 import {playerScreen} from './player';
 
 export type Guide = Record<string, Programme[]>;
@@ -186,7 +186,7 @@ export function liveScreen(): Screen {
   };
 
   const el = h('section', 'live',
-    h('header', '', h('h1', 'wordmark', 'cinr.'), title, time),
+    h('header', '', wordmark(), title, time),
     status,
     h('div', 'columns', groupList.el, channelList.el, details));
 

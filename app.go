@@ -120,6 +120,11 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	accounts.OnRemove(playlists.RemoveOwner)
 	accounts.OnRemove(tvs.RemoveOwner)
 
+	sub, e := fs.Sub(assets, "web")
+	if e != nil {
+		return nil, e
+	}
+
 	public := http.NewServeMux()
 	public.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if e := db.PingContext(r.Context()); e != nil {
@@ -129,14 +134,15 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		w.Write([]byte("ok"))
 	})
 	accounts.Public(public)
+	// The logo files, so the sign-in page and a phone's home screen can show
+	// them. Exact names only; everything else still needs an account.
+	for _, name := range brandFiles {
+		public.Handle("GET /"+name, http.FileServer(http.FS(sub)))
+	}
 	tvs.Public(public)
 	streams.Register(public)
 
 	private := http.NewServeMux()
-	sub, e := fs.Sub(assets, "web")
-	if e != nil {
-		return nil, e
-	}
 	private.Handle("/", http.FileServer(http.FS(sub)))
 	// The address a TV shows. The web app reads the code from it.
 	private.HandleFunc("GET /link", func(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +174,8 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		public.ServeHTTP(w, r)
 	}), nil
 }
+
+var brandFiles = []string{"favicon.ico", "favicon.svg", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "manifest.webmanifest"}
 
 // tvApp lets the packaged TV app, whose pages come from a file on the set, read
 // the routes made for it. Those routes use the TV's own token and never a

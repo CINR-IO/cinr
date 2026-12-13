@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Art, Shelf, Title, availability, get} from './ui';
 import {formatProgress} from './format';
+import {MarkMono} from './logo';
 
 type Upcoming = {id: number; name: string; poster: string; season: number; episode: number; episode_name: string; date: string};
 type Job = {id: number; name: string; state: string; progress: number};
@@ -82,7 +83,7 @@ function Deck({titles}: {titles: Title[]}) {
 function Welcome({admin}: {admin: boolean}) {
   return <section className="hero">
     <div className="deck deck-still" aria-hidden="true">
-      {[0, 1, 2].map(depth => <span key={depth} className="deck-card" data-depth={depth}><span className="art art-mark">cinr.</span></span>)}
+      {[0, 1, 2].map(depth => <span key={depth} className="deck-card" data-depth={depth}><span className="art art-mark"><MarkMono/></span></span>)}
     </div>
     <div className="hero-text">
       <h1>{admin ? 'Add your first title' : 'Nothing here yet'}</h1>

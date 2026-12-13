@@ -15,6 +15,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '',
   return el;
 }
 
+/** The CINR logo. The fanned one is for the screens before the channels. */
+export function wordmark(big = false): HTMLImageElement {
+  const img = h('img', big ? 'wordmark big' : 'wordmark');
+  img.src = big ? 'logo-fan.svg' : 'logo.svg';
+  img.alt = 'CINR';
+  return img;
+}
+
 export function fill(el: Element, ...children: (Node | string | null | undefined | false)[]) {
   el.textContent = '';
   for (const child of children) if (child || child === '') el.appendChild(typeof child === 'string' ? document.createTextNode(child) : child as Node);

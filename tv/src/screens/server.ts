@@ -2,7 +2,7 @@ import {request} from '../api';
 import {go, save, saved} from '../app';
 import {serverAddress} from '../logic';
 import {exitApp, isBack, Key} from '../platform';
-import {h, type Screen} from '../ui';
+import {h, wordmark, type Screen} from '../ui';
 
 export function serverScreen(message = ''): Screen {
   const input = h('input', 'address');
@@ -38,7 +38,7 @@ export function serverScreen(message = ''): Screen {
   setTimeout(() => input.focus(), 50);
   return {
     el: h('section', 'center',
-      h('h1', 'wordmark', 'cinr.'),
+      wordmark(true),
       h('p', 'lead', 'Enter the address of your CINR server'),
       input, button, note),
     key(code) {

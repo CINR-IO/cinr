@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/bricolage-grotesque';
 import './style.css';
+import {Logo, LogoFan} from './logo';
 import {Calendar} from './calendar';
 import {DownloadsPage} from './activity';
 import {Files} from './files';
@@ -75,7 +76,7 @@ function App() {
     location.href = '/login';
   }
 
-  if (!me) return <div className="splash" role="status">cinr.</div>;
+  if (!me) return <div className="splash" role="status"><LogoFan/></div>;
 
   const on = (moduleID: string) => modules.find(m => m.id === moduleID)?.mode ?? 'off';
   const builtin = {tv: on('series') === 'builtin', movie: on('movies') === 'builtin'};
@@ -104,7 +105,7 @@ function App() {
 
   return <>
     <header className="topbar">
-      <a className="wordmark" href="#/home" aria-label="CINR home">cinr<i>.</i></a>
+      <a className="wordmark" href="#/home" aria-label="CINR home"><Logo/></a>
       <nav aria-label="Main" data-more={more}>
         {pages.map(([key, label], i) => <a key={key} href={'#/' + key} className={i < tabs ? 'tab' : 'tab extra'} aria-current={tab === key ? 'page' : undefined}>
           <Icon name={key}/><span>{label}</span>

@@ -15,6 +15,23 @@ Artwork carries the colour and the chrome stays quiet. The TV app keeps the Auge
 The stack is the one recurring motif: the home deck, the sign-in artwork, and live TV channels,
 which show one card edge for each quality they carry.
 
+## Logo
+
+A stack of cards with a play button, beside the name in lower case: **cinr**, with no full stop.
+
+| State | Where |
+|---|---|
+| Stack | Web header, app icons, TV channel screen |
+| Fanned | Web loading screen, TV server and pairing screens, social cards |
+| Front card and play only | Browser tab |
+
+The lettering is outlined Bricolage Grotesque at weight 800, so it never depends on a font. The web
+app draws it from `frontend/src/logo.tsx`, the sign-in page carries its own copy in
+`internal/auth/login.go`, and the icons are in `frontend/public/` and `tv/app/`. The middle and back
+cards, `#2A48BF` and `#1F3488`, are for the mark only. Do not recolour, stretch or add effects.
+
+The logo files load without signing in; the list is `brandFiles` in `app.go`.
+
 ## Colour
 
 | Role | Night | Day |

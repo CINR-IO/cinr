@@ -69,8 +69,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   height: calc(64px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
   background: var(--bar); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
 }
-.wordmark, .splash { font: 800 28px/1 var(--display); letter-spacing: -.05em; color: var(--text); text-decoration: none; }
-.wordmark i { font-style: normal; color: var(--cobalt); }
+.wordmark, .splash { color: var(--text); text-decoration: none; }
+.wordmark { display: flex; align-items: center; flex-shrink: 0; }
+.logo { display: block; height: 30px; width: auto; }
+.splash .logo { height: 72px; }
 .splash { display: grid; place-items: center; min-height: 100dvh; }
 .topbar nav { display: flex; gap: 2px; min-width: 0; }
 .tab { display: flex; align-items: center; min-height: 36px; padding: 6px 13px; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -113,7 +115,8 @@ main > section > article { background: var(--surface); border-radius: 16px; padd
 .art-blank { position: relative; overflow: hidden; background: linear-gradient(155deg, hsl(var(--h) 62% 46%), hsl(calc(var(--h) + 50) 65% 16%)); }
 .art-blank > span { position: absolute; inset: auto 12% 10% 12%; color: #fff; font: 750 clamp(15px, 1.6vw, 22px)/1.1 var(--display); text-align: left; overflow-wrap: anywhere; }
 .deck-card .art-blank > span { font-size: 30px; }
-.art-mark { display: grid; place-items: center; background: linear-gradient(155deg, var(--cobalt), #0b123c); color: #fff; font: 800 44px var(--display); letter-spacing: -.05em; }
+.art-mark { display: grid; place-items: center; background: linear-gradient(155deg, var(--cobalt), #0b123c); color: #fff; }
+.mark-mono { width: 52%; height: auto; }
 
 /* Shelves and cards */
 .shelf { margin-top: 12px; }

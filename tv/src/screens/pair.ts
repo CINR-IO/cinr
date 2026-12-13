@@ -2,7 +2,7 @@ import {renderSVG} from 'uqr';
 import {request, type Code} from '../api';
 import {go, save, saved} from '../app';
 import {isBack, Key} from '../platform';
-import {h, type Screen} from '../ui';
+import {h, wordmark, type Screen} from '../ui';
 
 export function pairScreen(): Screen {
   const qr = h('div', 'qr');
@@ -47,7 +47,7 @@ export function pairScreen(): Screen {
   start();
   return {
     el: h('section', 'pair',
-      h('div', 'pair-text', h('h1', 'wordmark', 'cinr.'), h('h2', '', 'Link this TV'), address, code, note, h('p', 'hint', 'Press Back to change the server address')),
+      h('div', 'pair-text', wordmark(true), h('h2', '', 'Link this TV'), address, code, note, h('p', 'hint', 'Press Back to change the server address')),
       qr),
     key(k) {
       if (isBack(k)) { go.server(); return true; }
