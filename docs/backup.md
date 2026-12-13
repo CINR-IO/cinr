@@ -14,7 +14,8 @@ credentials. Stored credentials are encrypted with `CINR_SECRET_KEY` or
 ## Offline restore
 
 Use the same Compose project, file selection and storage mounts as the running
-deployment. The following example uses the standalone NAS/Linux configuration:
+deployment. This example uses `compose.nas.yaml`; with the ready-made image use
+`compose.nas-image.yaml`:
 
 ```sh
 docker compose -p cinr -f compose.nas.yaml stop cinr
@@ -33,4 +34,4 @@ and signs out every restored session, app token and TV. The configuration lock r
 Test recovery on isolated storage. Do not remove WAL/SHM files while CINR runs or
 copy only the live database as a substitute for a snapshot.
 
-See [installation and recovery](UGREEN_INSTALL.md) for path and permission examples.
+See [installing](INSTALL.md) for folders and permissions.

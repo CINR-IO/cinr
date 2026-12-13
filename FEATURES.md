@@ -1,32 +1,65 @@
-# Features and scope
+# Features
 
-CINR is under alpha development. Implemented features have automated coverage,
-but full Sonarr/Radarr parity and production readiness are not asserted.
+CINR is in alpha. This is the one list of what works and what does not. Full
+Sonarr and Radarr parity and production readiness are not claimed.
 
-## Implemented workflows
+## Series and films
 
-- Independent TV/movie catalogue, TMDB metadata, posters and episode records.
-- Multiple library roots, monitoring, missing-media views and a calendar.
-- Quality profiles, ordering/groups, cutoffs, size policies and regex format scoring.
-- Newznab/Torznab searches, categories, connection tests and release rejection reasons.
-- SABnzbd/qBittorrent adapters, persistent queue/history, failed-release blocking and path mapping.
-- Completed and manual imports with checksum recovery, source retention and versioned upgrades.
-- Read-only Sonarr/Radarr discovery and transactional imports of supported settings.
-- Catalogue-based regional streaming collections and previewed CINR-owned Emby publication.
-- Setup, administrator/viewer roles, audit history, snapshots and offline restore.
-- Responsive light/dark/system interface and Linux AMD64/ARM64 Docker builds.
+- Own catalogue with TMDB search, artwork, cast, seasons and episodes, and
+  scheduled metadata refresh.
+- Multiple library folders, identification of existing files, monitoring, wanted
+  list, library health scan and calendar.
+- A Files page to match, unmatch or delete files, and per-title renaming.
+- Quality profiles, ordering and groups, cutoffs, size limits and regex format
+  scoring.
+- Newznab and Torznab searches, including Prowlarr's per-indexer endpoints, with
+  the reason each release was rejected. A release can also be picked by hand.
+- Downloads through SABnzbd, NZBGet, qBittorrent, Transmission or Deluge, with a
+  persistent queue, duplicate guards, failed-release blocking and path mapping.
+- Completed and manual imports with checksum recovery. Download sources and
+  earlier versions are kept.
+- Migration from Sonarr and Radarr: read-only discovery, preview and
+  transactional import of profiles, tags, sizes, naming and custom formats.
+- Regional streaming collections, previewed and published to Emby.
 
-## Remaining alpha work
+## Connected apps
 
-Ambiguous-file and multi-episode/season-pack mapping, compound migration conditions,
-advanced naming translation and explicit file/version review remain incomplete.
-See [the detailed checklist](docs/ALPHA_IMPLEMENTATION.md).
+- Sonarr and Radarr used from CINR, with season and episode pages.
+- A dashboard and queues for download clients, players, comics, audiobook and
+  management apps.
 
-## Deferred modules
+## Live TV
 
-Native Usenet/BitTorrent engines, music, comics, books/audiobooks, advanced
-transcoding, native streaming and playback clients follow the functional TV/movie
-alpha. Additional download and media-server adapters are extension goals, not
-currently supported integrations.
+- M3U and Xtream playlists, refreshed every 12 hours.
+- FHD, HD, SD and 4K streams merged into one channel, with a channel editor.
+- TV guide from XMLTV or the provider.
+- TV pairing by QR code or short code, and the API a TV app uses.
+- WireGuard VPN per playlist.
 
-CINR does not infer that an unrecognised file is safe to delete.
+## Platform
+
+- Setup wizard, administrator, viewer and customer accounts, and an activity log.
+- Daily and manual database snapshots, with offline restore.
+- Web app for phone and desktop in light, dark or system appearance.
+- Linux AMD64 and ARM64 images.
+
+## Not done yet
+
+- [ ] Files or releases that hold several episodes.
+- [ ] Translation of compound Arr custom formats and advanced naming tokens.
+- [ ] TV apps for Samsung, LG, Android TV, Fire TV and Apple TV.
+- [ ] A cinr.io website.
+- [ ] Running comics, audiobooks, music or books inside CINR.
+- [ ] OpenVPN.
+
+Unsupported cases are rejected or held for review. CINR never guesses that an
+unrecognised file is safe to delete.
+
+## How much is verified
+
+[GitHub Actions](https://github.com/CINR-IO/cinr/actions) runs formatting, vet,
+race tests, dependency locks, service and filesystem fixtures, container
+recovery, browser tests and AMD64 and ARM64 builds. It uses stand-ins for other
+apps and services: they have not all been run against live installs, providers
+or TVs. Import folders must be trusted; hostile changes to files while CINR works
+on them are not defended against.

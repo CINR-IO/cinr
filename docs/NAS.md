@@ -39,6 +39,11 @@ anything; remove it if CINR should import and rename files. CINR does not change
 the ownership of a folder that has files in it, so set `PUID` and `PGID` to the
 owner of your media.
 
+## Settings and series and films
+
+All settings are in [installing](INSTALL.md#settings). To manage series and films
+inside CINR, see [series and films](MANAGER.md).
+
 ## Update
 
 Pull the new image in the NAS Docker app and recreate the project. Download a

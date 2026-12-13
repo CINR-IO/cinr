@@ -1,15 +1,14 @@
 # Security
 
-CINR is under alpha development. Evaluate it with isolated storage and services;
-do not expose the development deployment directly to the internet or mount an
-established media library writable during initial testing.
+CINR is in alpha. Try it on separate storage and services, and do not expose it
+directly to the internet.
 
-Stored app credentials and playlist addresses are encrypted; keep
-`/config/secret.key` private. Use unique credentials, restrict access to configuration and backups, and retain
-independent recovery copies. Database snapshots can contain integration credentials.
-Use secure cookies when accessing CINR through HTTPS. Never commit `.env` files,
-passwords, API keys or real deployment details to the repository.
+Stored app credentials, indexer keys, playlist addresses and VPN files are
+encrypted with `CINR_SECRET_KEY` or `/config/secret.key`. Keep that key private,
+restrict access to the config folder and backups, and keep a separate copy. Use
+secure cookies over HTTPS. Never commit `.env` files, passwords, keys or real
+deployment details.
 
-Report vulnerabilities through GitHub private vulnerability reporting when available.
-If it is unavailable, request a private reporting channel without publishing exploit
-details. Do not include credentials or unredacted configuration dumps in public issues.
+Report vulnerabilities through GitHub private vulnerability reporting. If it is
+unavailable, ask for a private channel without publishing exploit details. Do not
+put credentials or unredacted configuration in public issues.

@@ -1,32 +1,29 @@
 # Architecture
 
-CINR is a modular monolith with a Go backend, React/TypeScript/Vite frontend,
-a REST API and persistent SQLite storage using WAL mode. The frontend build is
-embedded in the server. Docker builds target Linux AMD64 and ARM64.
+CINR is a modular monolith: a Go backend, a React, TypeScript and Vite web app
+embedded in the server, a REST API and SQLite in WAL mode. Images are built for
+Linux AMD64 and ARM64.
 
-## Module boundaries
+## Parts
 
-- Core services handle authentication, roles, persistence, jobs, settings and audit history.
-- Catalogue services own titles, metadata, monitoring and media-file associations.
-- Acquisition services evaluate releases and coordinate indexers, clients and imports.
-- Modules can be switched off, and connectors under `internal/apps` talk to other
-  software. See [the backend guide](docs/backend.md).
-- `internal/quality`, `internal/indexer` and `internal/mediafs` separate protocol,
-  policy and filesystem operations.
-- Emby is an optional integration. It is not the source of truth for the catalogue.
-- Download clients are connectors, shared by the manager and the dashboard.
+- Core services handle accounts, roles, settings, jobs and the activity log.
+- The built-in manager owns titles, metadata, monitoring, releases and imports.
+- Modules can be switched off. Connectors under `internal/apps` talk to other
+  software, and the manager and dashboard share the download clients.
+- Live TV, TV pairing, the stream relay and the VPN are separate packages under
+  `internal/`.
+- A media server is never the source of truth for the catalogue.
+
+[The backend guide](docs/backend.md) lists each package and the API.
+[Module rules](docs/modular-media-architecture.md) say how new areas are added.
 
 ## Storage and execution
 
-Configuration persists under `/config`; configured library roots reside under
-`/data`, and import sources are constrained to `/downloads` in the example deployment.
-Host mount locations are deployment-specific. Background workers reconcile downloads,
-refresh metadata and evaluate scheduled searches. Durable queue and import-journal
-records support restart recovery.
+Data persists under `/config`. Library folders sit under `/data` and import
+sources under `/downloads`; host locations depend on the install. Background
+workers reconcile downloads, refresh metadata and playlists and run scheduled
+searches. Queue and import records survive restarts.
 
-A configuration-directory lock prevents multiple CINR processes from using the same
-database concurrently, including during restore. Container examples run without
-privileged mode. Imports preserve source media and refuse unintended replacement.
-
-See [implementation status](docs/ALPHA_IMPLEMENTATION.md) for limitations and
-[modular media architecture](docs/modular-media-architecture.md) for extension goals.
+A lock on the config folder stops two CINR processes using one database,
+including during restore. Containers run without privileged mode. Imports keep
+the source and refuse to replace a file they should not.

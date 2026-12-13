@@ -1,82 +1,117 @@
-# Docker installation
+# Installing CINR
 
-CINR runs as a single container with an embedded web interface and persistent
-SQLite storage. The current distribution is built from source; these instructions
-do not assume a published image is available.
+CINR is one container with the web app inside and a SQLite database in
+`/config`. It is in alpha: start with separate media and download folders.
 
-## Requirements
+## Pick a method
 
-- Docker Engine with Docker Compose v2 and build support.
-- A Linux Docker host or Docker-capable NAS with AMD64 or ARM64 architecture.
-- Internet access during image builds and for metadata/indexer services in use.
-- A TMDB v3 API key for metadata searches.
-- Separate evaluation storage while CINR remains under development.
+| Method | Use it for | Guide |
+| --- | --- | --- |
+| `compose.nas-image.yaml` | A NAS or Linux box, ready-made image | [NAS](NAS.md) |
+| `compose.coolify.yaml` | Coolify, building from this repository | [Coolify](COOLIFY.md) |
+| `compose.nas.yaml` | Building from source with folders on disk | [Below](#build-from-source) |
+| `compose.yaml` + `compose.dev.yaml` | Development | [Below](#development-stack) |
 
-## Choose a storage layout
+If you are unsure, use the NAS guide.
 
-| Configuration | Storage | Use |
-|---|---|---|
-| `compose.yaml` | Read-only sample media and a named config volume | Initial read-only inspection |
-| `compose.yaml` + `compose.dev.yaml` | Isolated named config, media and download volumes | Development workflows with writable test storage |
-| `compose.nas.yaml` | Bind mounts in directories adjacent to the source checkout | Persistent Linux/NAS evaluation |
+## Build from source
 
-Use `compose.nas.yaml` by itself. It is not an override for the other files.
-
-## Quick start with isolated named volumes
+Needs Docker with Compose v2 on AMD64 or ARM64, and internet access while
+building.
 
 ```sh
-git clone https://github.com/CINR-IO/cinr.git
-cd cinr
+git clone https://github.com/CINR-IO/cinr.git /path/to/cinr/source
+cd /path/to/cinr/source
+mkdir -p ../config ../media/tv ../media/movies ../downloads
+sudo chown -R 1000:1000 ../config ../media ../downloads
 cp .env.example .env
 chmod 600 .env
 ```
 
-Edit `.env`. Replace the administrator password placeholder with a unique password
-of 16–72 bytes and set `TMDB_API_KEY`. Leave optional integration credentials empty
-until those services are intentionally configured.
+The folders sit beside the source: `config`, `media` and `downloads`. Run
+`chown` only on new folders. Edit `.env`: set a password, and `CINR_BIND` if you
+want to reach CINR from other devices. If you use a user other than 1000, set
+`CINR_UID` and `CINR_GID` to match the folders.
 
 ```sh
-docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml config -q
+docker compose -f compose.nas.yaml up -d --build
+docker compose -f compose.nas.yaml ps
+```
+
+Use `compose.nas.yaml` on its own. Open `http://127.0.0.1:18080` and sign in as
+`admin`. From another computer, set `CINR_BIND` or use an SSH tunnel:
+
+```sh
+ssh -N -L 18080:127.0.0.1:18080 USERNAME@your-server
+```
+
+## Development stack
+
+Uses its own named volumes for media, downloads and config.
+
+```sh
+cp .env.example .env    # set a password
 docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml up -d --build
-docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml ps
 ```
 
-The default bind address is loopback. Open **http://127.0.0.1:18080** on the Docker
-host, or forward that port over SSH from a remote host:
+`compose.yaml` on its own mounts the sample files in `test-media` read-only.
 
-```sh
-ssh -N -L 18080:127.0.0.1:18080 USERNAME@docker.example
-```
+## Settings
 
-Replace `USERNAME` and `docker.example` with the account and hostname of the Docker
-host. Example hostnames in this documentation are placeholders, not services
-provided by CINR.
+Set these in `.env` or your compose file, then recreate the container.
 
-Sign in as `admin` using the configured password and complete setup. Create a
-quality profile before adding media. The mixed root `/data` can be used initially;
-create separate existing subdirectories before configuring multiple roots.
+| Setting | What it does |
+| --- | --- |
+| `CINR_PASSWORD` | Creates the `admin` account on first start, 16–72 characters. If unset, the first visitor creates it. Changing it later does not reset the password. |
+| `PUID`, `PGID` | Image install: the user CINR runs as |
+| `CINR_UID`, `CINR_GID` | `compose.yaml` and `compose.nas.yaml`: the user the container runs as |
+| `CINR_BIND` | `compose.yaml` and `compose.nas.yaml`: host address to listen on |
+| `CINR_SECURE_COOKIE` | `true` or `false`. If unset, CINR detects HTTPS |
+| `CINR_PUBLIC_URL` | Address used in TV pairing QR codes |
+| `CINR_SECRET_KEY` | Encrypts stored credentials. If unset, CINR creates `/config/secret.key` |
+| `TMDB_API_KEY` | Metadata. Can instead be entered in the web app |
+| `SONARR_URL`, `SONARR_API_KEY`, `RADARR_URL`, `RADARR_API_KEY` | Sources to move from |
+| `EMBY_URL`, `EMBY_API_KEY` | Library refresh and collections |
+| `CINR_MEDIA_ROOT`, `CINR_DOWNLOAD_ROOT` | Folders inside the container, `/data` and `/downloads` by default |
+| `TZ` | Time zone |
 
-For bind-mounted libraries, downloader path examples, a NAS app deployment and
-full operational commands, follow the [NAS installation guide](UGREEN_INSTALL.md).
-Its folder layout also applies to other Linux hosts; vendor-specific UGOS steps
-can be omitted.
+## Check it works
 
-## Configuration and persistence
+- The container is healthy and `/healthz` answers `ok`.
+- You can sign in, and a viewer account cannot change settings.
+- A restart keeps your settings.
+- A backup downloads from **Settings > Backup**, and you have a copy of
+  `secret.key` or `CINR_SECRET_KEY`.
 
-`CINR_BIND` controls the published host interface. Keep `127.0.0.1` for SSH-tunnel or
-host-local access. For direct LAN access, deliberately select a host LAN IP or
-`0.0.0.0` and apply appropriate network access controls. Use secure cookies only
-when accessing CINR over HTTPS.
+Then set up [series and films](MANAGER.md).
 
-The initial password is stored as a database hash. Changing `CINR_PASSWORD` after
-initialisation does not reset the administrator account.
+## Update
 
-Keep the same Compose project name, file selection and storage mounts for lifecycle
-commands. For example, stopping the named-volume deployment above uses:
+Download a [backup](backup.md) first. Keep the same compose file and folders.
 
-```sh
-docker compose -p cinr-test -f compose.yaml -f compose.dev.yaml stop cinr
-```
+- **Ready-made image:** pull the new image and recreate the project.
+- **Coolify:** redeploy.
+- **From source:** `git pull --ff-only`, then
+  `docker compose -f compose.nas.yaml up -d --build`.
 
-Do not use `down -v` when preserving named-volume data. Refer to
-[backup and restore](backup.md) before upgrades or recovery.
+`restart` does not apply changed settings; `up -d` does. `down -v` deletes named
+volumes, so do not use it to update. An older version may not open a newer
+database, so keep the backup.
+
+## Troubleshooting
+
+| What you see | Fix |
+| --- | --- |
+| `permission denied` in the log | Make the folders belong to the user CINR runs as |
+| Port already in use | Change the host port; keep 8080 inside |
+| Cannot reach the page | Check the port, firewall and `CINR_BIND` |
+| Sign-in loops over HTTP | Set `CINR_SECURE_COOKIE=false` and recreate |
+| Password unchanged after editing `.env` | It only applies when the account is first created |
+| Configuration is in use | Another CINR is using the same config folder; stop it |
+| A library folder is rejected | Use an existing folder under `/data`, not a link, not inside another library |
+| A download client fails | Use an address the container can reach, not `localhost` |
+| A finished download is not found | Check both containers see the file, and the [path mapping](MANAGER.md#download-clients) |
+| A release is rejected | Check its size, the profile's order and scoring, and the existing file's quality |
+
+For HTTPS, put a reverse proxy in front of port 18080. Do not forward the plain
+HTTP port to the internet.

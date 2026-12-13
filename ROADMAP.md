@@ -1,21 +1,22 @@
 # Roadmap
 
-The roadmap describes delivery priorities, not release dates or completion claims.
-[Implementation status](docs/ALPHA_IMPLEMENTATION.md) tracks current acceptance gaps.
+Delivery priorities, not dates or completion claims. [Features](FEATURES.md)
+tracks what works today.
 
-## Functional TV/movie alpha
+## 1. TV and film alpha
 
-Complete safe file matching/review, supported migration translation and the
-remaining catalogue/acquisition acceptance workflows. Keep the catalogue independent
-of media servers and verify recovery, permissions and preservation of source data.
+Safe file matching and review, the rest of the migration translation and the
+remaining catalogue and acquisition acceptance work. Keep the catalogue
+independent of media servers, and verify recovery, permissions and preservation
+of source data.
 
-## Operational hardening
+## 2. Hardening
 
-Expand compatibility and accessibility coverage, improve diagnostics and validate
-upgrades/recovery across supported deployment configurations.
+Wider compatibility and accessibility coverage, better diagnostics, and tested
+upgrades and recovery on each supported install.
 
-## Additional capabilities
+## 3. After the alpha
 
-Extend adapters and media domains through shared interfaces after the core alpha.
-Native transfer engines, music, comics, books/audiobooks, advanced processing and
-native streaming/playback remain deferred.
+The TV apps (Samsung first, then LG, Android TV, Fire TV and Apple TV), a cinr.io
+website, more media domains and adapters, and native transfer engines and
+processing.

@@ -1,41 +1,38 @@
 # CINR
 
-CINR is self-hosted TV and movie automation built with Go, SQLite and React,
-licensed under AGPL-3.0. Its independent catalogue connects to TMDB,
-Newznab/Torznab indexers, SABnzbd, qBittorrent and an optional Emby server.
+CINR is a self-hosted manager for your media stack and live TV, built with Go,
+SQLite and React and licensed under AGPL-3.0.
 
-## Project status
+- **Series and films:** run them in CINR, or keep Sonarr and Radarr and use them
+  from CINR.
+- **Your other apps:** download clients, players and tools on one dashboard.
+- **Live TV:** M3U and Xtream playlists, channel editing, a TV guide, TV pairing
+  and an optional [VPN](docs/VPN.md).
 
-CINR is under alpha development and is not yet declared production-ready.
-See [implementation status](docs/ALPHA_IMPLEMENTATION.md) for supported workflows
-and remaining limitations. Use isolated media and download directories during evaluation.
+Every area can be switched off. The TV apps are not built yet.
 
-## Installation
+## Status
 
-- [NAS with the ready-made image](docs/NAS.md): one Compose file, nothing to build.
-- [Coolify quick test](docs/COOLIFY.md): one-file deployment with generated passwords.
-- [Docker installation](docs/INSTALL.md): prerequisites, deployment options and first startup.
-- [UGREEN NAS installation](docs/UGREEN_INSTALL.md): UGOS Pro, persistent folders,
-  permissions, configuration, integrations, updates and recovery.
-- [Isolated development deployment](docs/development-deployment.md): disposable test storage.
-- [Backup and restore](docs/backup.md): database snapshots and offline recovery.
-- [VPN for live TV](docs/VPN.md): send playlists and streams through your own WireGuard VPN.
+CINR is in alpha and is not declared production-ready. [Features](FEATURES.md)
+lists what works and what is missing. Try it on separate media and download
+folders first.
 
-Examples use placeholder hostnames and configurable storage locations. Replace
-placeholders with values appropriate to the deployment. Container paths such as
-`/config`, `/data` and `/downloads` refer to paths inside CINR.
+## Install
 
-## Development and verification
+- [NAS, using the ready-made image](docs/NAS.md): one Compose file, nothing to build.
+- [Coolify](docs/COOLIFY.md): generates the passwords for you.
+- [Other ways and all settings](docs/INSTALL.md): build from source, development,
+  updates and troubleshooting.
 
-[Development instructions](DEVELOPMENT.md) cover the Go and frontend toolchains.
-[GitHub Actions](https://github.com/CINR-IO/cinr/actions) verifies builds, race tests,
-static analysis, dependency locks, filesystem/service fixtures, container recovery,
-responsive browser interactions and AMD64/ARM64 Docker builds.
+## Use
 
-[Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Features](FEATURES.md) ·
+- [Series and films](docs/MANAGER.md): folders, quality, indexers, downloads,
+  imports, moving from Sonarr and Radarr, collections.
+- [VPN for live TV](docs/VPN.md)
+- [Backup and restore](docs/backup.md)
+
+## Develop
+
+[Development](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) ·
+[Backend and API](docs/backend.md) · [Design](DESIGN.md) ·
 [Roadmap](ROADMAP.md) · [Security](SECURITY.md)
-
-## Backend
-
-Modules, connected apps, live TV playlists and TV pairing are described in
-[the backend guide](docs/backend.md). The new areas have an API but no screens yet.

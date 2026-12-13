@@ -28,4 +28,4 @@ Searching and downloading also need your own indexer and download client.
 
 This install keeps media and downloads in Docker volumes that CINR alone uses.
 To work with a real library and download client, mount the same host folders
-into both, as described for `compose.nas.yaml` in [INSTALL.md](INSTALL.md).
+into both, as described for `compose.nas.yaml` in [INSTALL.md](INSTALL.md#build-from-source).
