@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/CINR-IO/cinr/internal/connections"
 	"io"
 	"net/http"
 	"net/url"
@@ -51,15 +52,29 @@ type migrationProfile struct {
 	Review  []string       `json:"review"`
 }
 
-func discoverArr(ctx context.Context, source string) (map[string]json.RawMessage, error) {
+// discoverArr reads Sonarr or Radarr. The environment names it, or else the
+// connection saved under Connected apps.
+func discoverArr(ctx context.Context, source string, conns ...*connections.Store) (map[string]json.RawMessage, error) {
 	if source != "sonarr" && source != "radarr" {
 		return nil, errors.New("unknown source")
 	}
 	prefix := strings.ToUpper(source)
 	base, key := os.Getenv(prefix+"_URL"), os.Getenv(prefix+"_API_KEY")
+	if key == "" && len(conns) > 0 {
+		saved, e := conns[0].List()
+		if e != nil {
+			return nil, e
+		}
+		for _, c := range saved {
+			if c.App == source {
+				base, key = c.URL, c.APIKey
+				break
+			}
+		}
+	}
 	u, e := url.Parse(base)
 	if e != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || key == "" {
-		return nil, errors.New("configure trusted source URL and API key")
+		return nil, errors.New("connect it first under Settings, Connected apps")
 	}
 	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	media := "series"
@@ -385,12 +400,12 @@ func importMigration(db *sql.DB, s migrationSnapshot) error {
 	}
 	return tx.Commit()
 }
-func registerMigration(m *http.ServeMux, db *sql.DB, root string, audit func(string)) {
+func registerMigration(m *http.ServeMux, db *sql.DB, root string, conns *connections.Store, audit func(string)) {
 	if _, e := db.Exec("CREATE TABLE IF NOT EXISTS migration_previews(token TEXT PRIMARY KEY,data TEXT NOT NULL,created INTEGER NOT NULL,applied INTEGER NOT NULL DEFAULT 0)"); e != nil {
 		panic(e)
 	}
 	m.HandleFunc("GET /api/migration/{source}", func(w http.ResponseWriter, r *http.Request) {
-		data, e := discoverArr(r.Context(), r.PathValue("source"))
+		data, e := discoverArr(r.Context(), r.PathValue("source"), conns)
 		if e != nil {
 			http.Error(w, e.Error(), 502)
 			return
@@ -404,7 +419,7 @@ func registerMigration(m *http.ServeMux, db *sql.DB, root string, audit func(str
 		if !readJSON(w, r, &v) {
 			return
 		}
-		data, e := discoverArr(r.Context(), r.PathValue("source"))
+		data, e := discoverArr(r.Context(), r.PathValue("source"), conns)
 		if e != nil {
 			http.Error(w, e.Error(), 502)
 			return

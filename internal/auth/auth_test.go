@@ -19,6 +19,60 @@ import (
 
 const adminPassword = "a-long-admin-password"
 
+func TestFirstVisitCreatesTheAdminOnce(t *testing.T) {
+	s, err := New(open(t), false, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnsureAdmin(""); err != nil {
+		t.Fatal(err)
+	}
+	m := http.NewServeMux()
+	s.Public(m)
+	post := func(password, confirm string, header map[string]string) *httptest.ResponseRecorder {
+		form := url.Values{"password": {password}, "confirm": {confirm}}
+		r := httptest.NewRequest("POST", "/welcome", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for k, v := range header {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, r)
+		return w
+	}
+	page := httptest.NewRecorder()
+	m.ServeHTTP(page, httptest.NewRequest("GET", "/login", nil))
+	if !strings.Contains(page.Body.String(), "Create your account") {
+		t.Fatal("no first-visit form")
+	}
+	for _, c := range []struct {
+		name, password, confirm string
+		header                  map[string]string
+		want                    int
+	}{
+		{"short", "short", "short", nil, 400},
+		{"different", adminPassword, adminPassword + "x", nil, 400},
+		{"other site", adminPassword, adminPassword, map[string]string{"Origin": "https://evil.example"}, 403},
+		{"cross-site", adminPassword, adminPassword, map[string]string{"Sec-Fetch-Site": "cross-site"}, 403},
+		{"first create", adminPassword, adminPassword, map[string]string{"Origin": "http://example.com"}, 303},
+	} {
+		if got := post(c.password, c.confirm, c.header).Code; got != c.want {
+			t.Fatalf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+	if needed, err := s.NeedsAdmin(); err != nil || needed {
+		t.Fatal("account missing", err)
+	}
+	second := post("another-long-password", "another-long-password", nil)
+	if second.Code != 303 || second.Header().Get("Location") != "/login" || len(second.Result().Cookies()) != 0 {
+		t.Fatal("second visitor got in", second.Code)
+	}
+	// A password set later does not replace the account, even a bad one.
+	if err := s.EnsureAdmin("short"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCookieFollowsHTTPSWhenNotConfigured(t *testing.T) {
 	for _, c := range []struct {
 		proto          string

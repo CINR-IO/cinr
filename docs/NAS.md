@@ -6,23 +6,38 @@ QNAP, Unraid with Compose).
 
 ## Install
 
-1. In your NAS file manager make a folder such as `docker/cinr`, and inside it
-   three empty folders: `config`, `media` and `downloads`.
-2. In the NAS Docker app create a Compose project in `docker/cinr` and paste in
+1. In the NAS Docker app create a Compose project in a folder such as
+   `docker/cinr` and paste in
    [compose.nas-image.yaml](../compose.nas-image.yaml).
-3. Replace `${CINR_PASSWORD:-}` with a password of 16 to 72 characters. Avoid
-   the `$` character.
-4. Start the project. The `folders` service runs once and then stops; that is
-   expected.
-5. Open `http://YOUR-NAS-IP:18080` and sign in as `admin`.
+2. Start the project. There is one container, `cinr`.
+3. Open `http://YOUR-NAS-IP:18080` and create your account.
+4. Setup then asks what CINR should look after and connects your apps one at a
+   time, testing each.
 
-Keep port 18080 on your home network. Do not forward it on your router.
+Do step 3 straight away: until the account exists, anyone who can reach the page
+can create it. Keep port 18080 on your home network and do not forward it on your
+router.
 
-## Use a library you already have
+## Use the apps and library you already have
 
-Change `./media` in the file to your library folder, in both places it is used.
-CINR never changes the ownership of a folder that has files in it, so run it as a
-user who can already write there: set `CINR_UID` and `CINR_GID`.
+To reach Sonarr, Radarr and the rest by name (`http://sonarr:8989`), put CINR on
+their Docker network. Add this to the `cinr` service and to the end of the file,
+using your network's name:
+
+```yaml
+    networks: [default, arr]
+
+networks:
+  arr:
+    external: true
+    name: media-stack-network
+```
+
+To use your library, change `./media` to its folder, for example
+`/volume3/data/media:/data:ro`. `ro` means CINR can look but not change
+anything; remove it if CINR should import and rename files. CINR does not change
+the ownership of a folder that has files in it, so set `PUID` and `PGID` to the
+owner of your media.
 
 ## Update
 
@@ -31,8 +46,8 @@ database backup first from **Settings > Backup**.
 
 ## If it will not start
 
-| Log message | Fix |
+| What you see | Fix |
 |---|---|
-| `set unique CINR_PASSWORD` | The password is missing or shorter than 16 characters |
-| `permission denied` | The folder has files owned by another user; set `CINR_UID` and `CINR_GID` |
+| `permission denied` in the log | Set `PUID` and `PGID` to the user that owns the folders |
 | Image cannot be pulled | The image is not public yet, or the NAS is offline |
+| An app does not answer | Check CINR is on the app's Docker network, or use the NAS address and the app's port |

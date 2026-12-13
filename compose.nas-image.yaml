@@ -1,50 +1,21 @@
 # CINR on a NAS, using the ready-made image. Nothing is built on the NAS.
-# Make three empty folders next to this file (config, media, downloads), set the
-# password below, and start the project. See docs/NAS.md.
+# Start the project, open http://YOUR-NAS-IP:18080 and create your account.
+# See docs/NAS.md.
 name: cinr
 services:
-  # Runs once: gives CINR ownership of folders that are still empty. Folders that
-  # already hold files are left exactly as they are.
-  folders:
-    image: ghcr.io/cinr-io/cinr:latest
-    user: "0:0"
-    network_mode: none
-    restart: "no"
-    environment:
-      OWNER: "${CINR_UID:-1000}:${CINR_GID:-1000}"
-    entrypoint:
-      - sh
-      - -c
-      - |
-        if [ -z "$$(ls -A /data)" ]; then mkdir /data/tv /data/movies && chown "$$OWNER" /data /data/tv /data/movies; fi
-        for dir in /config /downloads; do if [ -z "$$(ls -A $$dir)" ]; then chown "$$OWNER" $$dir; fi; done
-    volumes: &folders
-      - ./config:/config
-      - ./media:/data
-      - ./downloads:/downloads
-
   cinr:
     image: ghcr.io/cinr-io/cinr:latest
-    depends_on:
-      folders:
-        condition: service_completed_successfully
+    container_name: cinr
     restart: unless-stopped
-    user: "${CINR_UID:-1000}:${CINR_GID:-1000}"
     ports:
       - "18080:8080"
     environment:
-      # Type your password (16 to 72 characters) in place of ${CINR_PASSWORD:-}
-      CINR_PASSWORD: "${CINR_PASSWORD:-}"
-      TZ: "${TZ:-Europe/London}"
-      TMDB_API_KEY: "${TMDB_API_KEY:-}"
-      CINR_PUBLIC_URL: "${CINR_PUBLIC_URL:-}"
-    volumes: *folders
-    read_only: true
-    cap_drop: [ALL]
+      # The user and group that own your media (the same as Sonarr and Radarr)
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "Europe/London"
+    volumes:
+      - ./config:/config
+      - ./media:/data
+      - ./downloads:/downloads
     security_opt: [no-new-privileges:true]
-    healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s

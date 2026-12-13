@@ -83,7 +83,7 @@ func registerLibrary(secure *http.ServeMux, db *sql.DB, root string, switches *m
 	registerTMDBKey(secure, db, box, audit)
 	registerFolders(secure, root, audit)
 	registerProviders(secure)
-	registerMigration(secure, db, root, audit)
+	registerMigration(secure, db, root, conns, audit)
 	enabled := func(kind string) bool { return builtin(switches, kind) && switches.Enabled(modules.Downloads) }
 	var acquisitions *acquisition
 	registerMedia(secure, db, root, func(ctx context.Context, id int64, monitor string, search bool) {

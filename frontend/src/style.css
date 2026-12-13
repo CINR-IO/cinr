@@ -333,3 +333,14 @@ input.code { font: 750 24px/1 var(--display); letter-spacing: .08em; text-align:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Connected apps: setup cards and the Sonarr and Radarr libraries. */
+.app-card > div:first-child { min-width: 0; flex: 1; }
+.app-card .meta[data-ok=true] { color: var(--link); font-weight: 600; }
+.app-card > form { flex-basis: 100%; min-width: 0; }
+.setup h2 { margin: 24px 0 6px; }
+.more-apps > summary { cursor: pointer; margin-top: 18px; font-weight: 700; min-height: 36px; }
+.card.plain, main .card.plain { display: block; margin: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; min-height: 0; width: 100%; }
+.source { margin: 0 0 14px; }
+.found { list-style: none; margin: 8px 0 0; padding: 0; }
+.found li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }

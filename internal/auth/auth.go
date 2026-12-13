@@ -152,8 +152,36 @@ func schema(db *sql.DB) error {
 	return tx.Commit()
 }
 
+// NeedsAdmin reports whether nobody has created the first account yet.
+func (s *Service) NeedsAdmin() (bool, error) {
+	var n int
+	err := s.db.QueryRow("SELECT count(*) FROM accounts WHERE name='admin'").Scan(&n)
+	return n == 0, err
+}
+
+// createAdmin makes the first administrator from a password typed in the
+// browser. It reports false if there already is one, so two visitors cannot
+// both claim an install.
+func (s *Service) createAdmin(password string) (bool, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), cost)
+	if err != nil {
+		return false, err
+	}
+	res, err := s.db.Exec("INSERT OR IGNORE INTO accounts VALUES('admin',?,'admin')", hash)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func validPassword(password string) bool {
+	return len(password) >= 16 && len(password) <= 72 && password != "replace-with-a-long-random-password"
+}
+
 // EnsureAdmin creates the first administrator from the given password if there
-// is none. It reads the older single-user table when upgrading.
+// is none. With no password the first visitor creates the account instead. It
+// reads the older single-user table when upgrading.
 func (s *Service) EnsureAdmin(password string) error {
 	if _, err := s.db.Exec("CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash BLOB NOT NULL)"); err != nil {
 		return err
@@ -161,7 +189,10 @@ func (s *Service) EnsureAdmin(password string) error {
 	var hash []byte
 	err := s.db.QueryRow("SELECT hash FROM users WHERE name='admin'").Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
-		if len(password) < 16 || len(password) > 72 || password == "replace-with-a-long-random-password" {
+		if needed, err := s.NeedsAdmin(); err != nil || !needed || password == "" {
+			return err
+		}
+		if !validPassword(password) {
 			return errors.New("set unique CINR_PASSWORD (16–72 bytes)")
 		}
 		if hash, err = bcrypt.GenerateFromPassword([]byte(password), cost); err != nil {

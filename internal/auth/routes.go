@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -16,7 +17,57 @@ var accountName = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
 // Public adds the routes that work without being signed in.
 func (s *Service) Public(m *http.ServeMux) {
 	m.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		needed, err := s.NeedsAdmin()
+		if err != nil {
+			web.Fail(w, err)
+			return
+		}
+		if needed {
+			writeCreate(w, http.StatusOK, "")
+			return
+		}
 		writeLogin(w, http.StatusOK, "", r.URL.Query().Get("code"))
+	})
+	// First visit to a new install: whoever gets here creates the account.
+	m.HandleFunc("POST /welcome", func(w http.ResponseWriter, r *http.Request) {
+		if !sameSite(r) {
+			web.Fail(w, &web.Error{Status: http.StatusForbidden, Message: "Open CINR and create the account there"})
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if err := r.ParseForm(); err != nil {
+			web.Fail(w, web.BadRequest("Invalid account"))
+			return
+		}
+		needed, err := s.NeedsAdmin()
+		if err != nil {
+			web.Fail(w, err)
+			return
+		}
+		if !needed {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		password := r.PostForm.Get("password")
+		switch {
+		case !validPassword(password):
+			writeCreate(w, http.StatusBadRequest, "Use a password of 16 to 72 characters.")
+			return
+		case password != r.PostForm.Get("confirm"):
+			writeCreate(w, http.StatusBadRequest, "Those passwords are not the same.")
+			return
+		}
+		created, err := s.createAdmin(password)
+		if err != nil {
+			web.Fail(w, err)
+			return
+		}
+		if !created {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		s.audit("admin account created")
+		s.signIn(w, r, "admin", "")
 	})
 	m.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -29,14 +80,7 @@ func (s *Service) Public(m *http.ServeMux) {
 			loginFailed(w, err, r.PostForm.Get("code"))
 			return
 		}
-		secret := Secret()
-		if _, err := s.db.Exec("INSERT INTO account_sessions VALUES (?,?,?)", Digest(secret), name, time.Now().Add(sessionLife).Unix()); err != nil {
-			web.Fail(w, err)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{Name: Cookie, Value: secret, Path: "/", HttpOnly: true, Secure: s.secureCookie || s.cookieFollowsRequest && web.HTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLife / time.Second)})
-		s.audit("login")
-		http.Redirect(w, r, afterLogin(r.PostForm.Get("code")), http.StatusSeeOther)
+		s.signIn(w, r, name, r.PostForm.Get("code"))
 	})
 	// Phone, tablet and other apps sign in here and keep the token.
 	m.HandleFunc("POST /api/auth/token", web.Handler(func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -62,6 +106,32 @@ func (s *Service) Public(m *http.ServeMux) {
 		s.audit("app token issued to " + v.Username)
 		return map[string]any{"token": secret, "expires": expires}, nil
 	}))
+}
+
+// signIn starts a browser session and moves on.
+func (s *Service) signIn(w http.ResponseWriter, r *http.Request, name, code string) {
+	secret := Secret()
+	if _, err := s.db.Exec("INSERT INTO account_sessions VALUES (?,?,?)", Digest(secret), name, time.Now().Add(sessionLife).Unix()); err != nil {
+		web.Fail(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: Cookie, Value: secret, Path: "/", HttpOnly: true, Secure: s.secureCookie || s.cookieFollowsRequest && web.HTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLife / time.Second)})
+	s.audit("login")
+	http.Redirect(w, r, afterLogin(code), http.StatusSeeOther)
+}
+
+// sameSite refuses a form posted by another website. Browsers name the page a
+// form came from; tools that send neither header are not browsers.
+func sameSite(r *http.Request) bool {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
+		return site == "same-origin" || site == "none"
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	return err == nil && u.Host == r.Host
 }
 
 type tokenInfo struct {

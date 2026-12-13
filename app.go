@@ -61,6 +61,11 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	if e = accounts.EnsureAdmin(cfg.password); e != nil {
 		return nil, e
 	}
+	if needed, e := accounts.NeedsAdmin(); e != nil {
+		return nil, e
+	} else if needed {
+		log.Print("no account yet: open CINR in a browser to create the admin account")
+	}
 	switches, e := modules.Load(db)
 	if e != nil {
 		return nil, e
@@ -127,7 +132,7 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://image.tmdb.org; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		public.ServeHTTP(w, r)
 	}), nil
 }

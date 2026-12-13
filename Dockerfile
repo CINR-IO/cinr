@@ -11,9 +11,10 @@ RUN rm -rf web
 COPY --from=webbuild /ui/dist/ web/
 RUN go mod tidy && CGO_ENABLED=0 go test ./... && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /cinr .
 FROM alpine:3.22
-RUN mkdir -p /config /data/tv /data/movies /downloads && chown -R 1000:1000 /config /data /downloads
+RUN apk add --no-cache su-exec && mkdir -p /config /data/tv /data/movies /downloads && chown -R 1000:1000 /config /data /downloads
 COPY --from=build /cinr /usr/local/bin/cinr
-USER 1000:1000
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/cinr"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 

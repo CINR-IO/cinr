@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/CINR-IO/cinr/internal/connections"
+	"github.com/CINR-IO/cinr/internal/secrets"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -153,6 +155,31 @@ func TestDiscoveryUsesOnlyReadOnlySourceAPIs(t *testing.T) {
 	t.Setenv("RADARR_API_KEY", "fixture-key")
 	got, e := discoverArr(context.Background(), "radarr")
 	if e != nil || len(got) != 7 || calls != 7 {
+		t.Fatal(got, e, calls)
+	}
+	// With nothing in the environment the saved connection is used.
+	t.Setenv("RADARR_URL", "")
+	t.Setenv("RADARR_API_KEY", "")
+	db, e := openDatabase(filepath.Join(t.TempDir(), "cinr.db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	box, e := secrets.New(strings.Repeat("k", 32))
+	if e != nil {
+		t.Fatal(e)
+	}
+	conns, e := connections.Open(db, box, catalog())
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = discoverArr(context.Background(), "radarr", conns); e == nil {
+		t.Fatal("read an app that was never connected")
+	}
+	if _, e = conns.Save(connections.Connection{App: "radarr", Name: "Radarr", URL: server.URL, APIKey: "fixture-key"}); e != nil {
+		t.Fatal(e)
+	}
+	if got, e = discoverArr(context.Background(), "radarr", conns); e != nil || len(got) != 7 || calls != 14 {
 		t.Fatal(got, e, calls)
 	}
 }

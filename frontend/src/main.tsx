@@ -10,7 +10,7 @@ import {Wanted} from './wanted';
 import {SetupWizard} from './setup';
 import {Providers} from './providers';
 import {Collections} from './collections';
-import {MediaLibrary} from './media';
+import {LibraryPage} from './library';
 import {Home} from './home';
 import {Health} from './health';
 import {Settings, type Module} from './settings';
@@ -84,8 +84,8 @@ function App() {
   const liveTV = me.role === 'customer' || on('livetv') !== 'off';
   const pages = ([
     ['home', 'Home', me.role !== 'customer'],
-    ['series', 'Series', staff && builtin.tv],
-    ['movies', 'Films', staff && builtin.movie],
+    ['series', 'Series', staff && builtin.tv || admin && on('series') === 'connected'],
+    ['movies', 'Films', staff && builtin.movie || admin && on('movies') === 'connected'],
     ['wanted', 'Wanted', staff && own],
     ['downloads', 'Downloads', admin && downloads && own],
     ['files', 'Files', staff && own],
@@ -120,7 +120,7 @@ function App() {
     </header>
     <main>
       {current === 'home' && (me.role === 'customer' || modules.length > 0) && <Home role={me.role} builtin={builtin} liveTV={me.role === 'customer' || on('livetv') !== 'off'}/>}
-      {(current === 'series' || current === 'movies') && <MediaLibrary key={current} kind={current === 'series' ? 'tv' : 'movie'} open={id} admin={admin}/>}
+      {(current === 'series' || current === 'movies') && modules.length > 0 && <LibraryPage key={current} series={current === 'series'} builtin={current === 'series' ? builtin.tv : builtin.movie} open={id} admin={admin}/>}
       {current === 'wanted' && <Wanted admin={admin}/>}
       {current === 'downloads' && <Downloads/>}
       {current === 'files' && <Files admin={admin}/>}

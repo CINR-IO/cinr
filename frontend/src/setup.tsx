@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {api, useAction, useLoad} from './api';
+import {ConnectApps} from './connect';
 import {AutomaticSearch, DownloadClients, Indexers} from './acquisition';
 import {FolderField, Library} from './folders';
 import {ArtworkKey} from './keys';
@@ -7,14 +8,14 @@ import {standardProfile} from './media';
 import type {Module} from './settings';
 import {Notice} from './ui';
 
-type Step = 'welcome' | 'folders' | 'artwork' | 'downloads' | 'quality' | 'done';
+type Step = 'welcome' | 'apps' | 'folders' | 'artwork' | 'downloads' | 'quality' | 'done';
 
 /** First run: choose what CINR does, then give it folders, a key and somewhere to download. */
 export function SetupWizard({modules, changed, done}: {modules: Module[]; changed: () => void; done: () => void}) {
   const [step, setStep] = useState<Step>('welcome');
   const mode = (id: string) => modules.find(m => m.id === id)?.mode ?? 'off';
   const tv = mode('series') === 'builtin', movie = mode('movies') === 'builtin';
-  const steps: Step[] = tv || movie ? ['welcome', 'folders', 'artwork', 'downloads', 'quality', 'done'] : ['welcome', 'done'];
+  const steps: Step[] = tv || movie ? ['welcome', 'apps', 'folders', 'artwork', 'downloads', 'quality', 'done'] : ['welcome', 'apps', 'done'];
   const at = Math.max(0, steps.indexOf(step));
   const next = () => { setStep(steps[at + 1]); scrollTo(0, 0); };
   const {message, failed, busy, run} = useAction();
@@ -23,7 +24,7 @@ export function SetupWizard({modules, changed, done}: {modules: Module[]; change
     done();
     location.hash = to;
   });
-  const titles: Record<Step, string> = {welcome: 'Welcome to CINR', folders: 'Where is your media?', artwork: 'Artwork and episode lists', downloads: 'Downloading', quality: 'Quality', done: 'Ready'};
+  const titles: Record<Step, string> = {welcome: 'Welcome to CINR', apps: 'Connect your apps', folders: 'Where is your media?', artwork: 'Artwork and episode lists', downloads: 'Downloading', quality: 'Quality', done: 'Ready'};
 
   return <section className="setup">
     <div className="steps" role="img" aria-label={`Step ${at + 1} of ${steps.length}`}>{steps.map((s, i) => <i key={s} data-done={i <= at}/>)}</div>
@@ -41,6 +42,11 @@ export function SetupWizard({modules, changed, done}: {modules: Module[]; change
         </div>
       </div>)}
       <div className="actions"><button className="button primary" onClick={next}>Continue</button><button className="button" disabled={busy} onClick={() => finish('#/home')}>Skip setup</button></div>
+    </>}
+
+    {step === 'apps' && <>
+      <ConnectApps changed={changed}/>
+      <div className="actions"><button className="button primary" onClick={next}>Continue</button></div>
     </>}
 
     {step === 'folders' && <Folders tv={tv} movie={movie} next={next}/>}
@@ -69,6 +75,8 @@ export function SetupWizard({modules, changed, done}: {modules: Module[]; change
       <div className="actions">
         {tv && <button className="button primary" disabled={busy} onClick={() => finish('#/series')}>Add a series</button>}
         {movie && <button className="button" disabled={busy} onClick={() => finish('#/movies')}>Add a film</button>}
+        {mode('series') === 'connected' && <button className="button primary" disabled={busy} onClick={() => finish('#/series')}>See your series</button>}
+        {mode('movies') === 'connected' && <button className="button" disabled={busy} onClick={() => finish('#/movies')}>See your films</button>}
         {mode('livetv') !== 'off' && <button className="button" disabled={busy} onClick={() => finish('#/livetv')}>Add a playlist or TV</button>}
         <button className="button" disabled={busy} onClick={() => finish('#/home')}>Go to home</button>
       </div>

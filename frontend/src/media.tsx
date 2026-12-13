@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, type ReactNode} from 'react';
 import {api, useAction, useLoad} from './api';
 import {QualitySheet} from './quality';
 import {TitlePage} from './title';
@@ -10,12 +10,12 @@ type Root = {path: string; kind: string};
 
 const filters = [['all', 'All'], ['missing', 'Missing'], ['available', 'Available'], ['monitored', 'Monitored']] as const;
 
-export function MediaLibrary({kind, open, admin = true}: {kind: 'tv' | 'movie'; open?: number; admin?: boolean}) {
+export function MediaLibrary({kind, open, admin = true, switcher}: {kind: 'tv' | 'movie'; open?: number; admin?: boolean; switcher?: ReactNode}) {
   if (open) return <TitlePage key={open} id={open} kind={kind} admin={admin}/>;
-  return <Library kind={kind} admin={admin}/>;
+  return <Library kind={kind} admin={admin} switcher={switcher}/>;
 }
 
-function Library({kind, admin}: {kind: 'tv' | 'movie'; admin: boolean}) {
+function Library({kind, admin, switcher}: {kind: 'tv' | 'movie'; admin: boolean; switcher?: ReactNode}) {
   const noun = kind === 'tv' ? 'series' : 'film';
   const nouns = kind === 'tv' ? 'series' : 'films';
   const {data: titles, error, reload} = useLoad<Title[]>('/api/media?kind=' + kind, 30000);
@@ -37,6 +37,7 @@ function Library({kind, admin}: {kind: 'tv' | 'movie'; admin: boolean}) {
         <button className="button" onClick={() => setPanel('quality')}>Quality profiles</button>
       </div>}
     </div>
+    {switcher}
     <p className="notice bad" role="status">{error}</p>
     <div className="toolbar">
       <input className="search" type="search" aria-label="Filter library" placeholder={`Find in your ${nouns}`} value={filter} onChange={e => setFilter(e.target.value)}/>

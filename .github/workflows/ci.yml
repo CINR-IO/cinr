@@ -47,15 +47,19 @@ jobs:
           name: browser-screenshots
           path: frontend/browser-artifacts/
           if-no-files-found: ignore
-      - name: Start the NAS compose file on empty and existing folders
+      - name: Start the NAS compose file with no folders made and no password
         run: |
           docker tag cinr:test ghcr.io/cinr-io/cinr:latest
-          dir=$(mktemp -d); cp compose.nas-image.yaml "$dir/"; mkdir "$dir/config" "$dir/media" "$dir/downloads"
-          export CINR_PASSWORD=ci-nas-password-2026
-          wait_healthy() { for i in $(seq 30); do curl -fsS http://127.0.0.1:18080/healthz && return 0; sleep 1; done; docker compose -f "$dir/compose.nas-image.yaml" logs; return 1; }
+          dir=$(mktemp -d); cp compose.nas-image.yaml "$dir/"
+          url=http://127.0.0.1:18080
+          wait_healthy() { for i in $(seq 30); do curl -fsS $url/healthz && return 0; sleep 1; done; docker compose -f "$dir/compose.nas-image.yaml" logs; return 1; }
           docker compose -f "$dir/compose.nas-image.yaml" up -d
           wait_healthy
           test "$(stat -c %u "$dir/media/tv")" = 1000
+          test "$(docker exec cinr stat -c %u /proc/1)" = 1000
+          curl -fsS $url/login | grep -q 'Create your account'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: $url" -d 'password=ci-nas-password-2026&confirm=ci-nas-password-2026' $url/welcome)" = 303
+          curl -fsS $url/login | grep -q '<h1>Sign in</h1>'
           docker compose -f "$dir/compose.nas-image.yaml" down
           sudo chown 1234 "$dir/media"
           docker compose -f "$dir/compose.nas-image.yaml" up -d
