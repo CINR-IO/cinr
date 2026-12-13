@@ -1,7 +1,12 @@
 import React, {useState, type ReactNode} from 'react';
-import {AdminPanel} from './admin';
+import {api, useAction} from './api';
+import {AutomaticSearch, DownloadClients, Indexers} from './acquisition';
+import {Accounts, Backup} from './admin';
+import {Apps} from './apps';
 import {Activity, ManualImport, MigrationWizard, NamingSettings} from './catalogue';
-import {AutomaticSearch} from './acquisition';
+import {Libraries} from './folders';
+import {ArtworkKey} from './keys';
+import {Notice} from './ui';
 
 export type Module = {id: string; name: string; mode: string; modes: string[]};
 
@@ -18,17 +23,13 @@ const about: Record<string, string> = {
 };
 
 function Modules({modules, changed}: {modules: Module[]; changed: () => void}) {
-  const [message, setMessage] = useState('');
-  async function set(id: string, mode: string) {
-    const r = await fetch('/api/modules/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-CINR-Action': 'modules'}, body: JSON.stringify({mode})});
-    setMessage(r.ok ? 'Saved' : await r.text());
-    changed();
-  }
+  const {message, failed, run} = useAction();
+  const set = (id: string, mode: string) => run(async () => { await api('/api/modules/' + id, {mode}, 'PUT'); changed(); return 'Saved'; });
   return <>
-    <p className="notice" role="status">{message}</p>
+    <Notice message={message} failed={failed}/>
     <div className="stack">{modules.map(m => <div className="module" key={m.id}>
-      <div><strong>{m.name}</strong><p className="meta">{about[m.id]}</p></div>
-      <div className="chips" role="group" aria-label={m.name}>
+      <div><strong>{m.id === 'movies' ? 'Films' : m.name}</strong><p className="meta">{about[m.id]}</p></div>
+      <div className="chips" role="group" aria-label={m.id === 'movies' ? 'Films' : m.name}>
         {m.modes.map(mode => <button key={mode} aria-pressed={m.mode === mode} onClick={() => set(m.id, mode)}>{modeName[mode] ?? mode}</button>)}
       </div>
     </div>)}</div>
@@ -46,16 +47,32 @@ function Group({title, hint, open: initial = false, children}: {title: string; h
 
 export function Settings({modules, changed}: {modules: Module[]; changed: () => void}) {
   const builtin = modules.some(m => (m.id === 'series' || m.id === 'movies') && m.mode === 'builtin');
+  const downloads = modules.some(m => m.id === 'downloads' && m.mode !== 'off');
   return <section className="settings">
-    <div className="page-head"><h1>Settings</h1></div>
+    <div className="page-head">
+      <h1>Settings</h1>
+      <div className="actions">
+        <a className="button" href="#/setup">Run setup</a>
+        {builtin && <a className="button" href="#/collections">Collections</a>}
+        <a className="button" href="#/health">Library health</a>
+      </div>
+    </div>
     <Group title="Modules" hint="Turn parts of CINR on or off" open><Modules modules={modules} changed={changed}/></Group>
-    <Group title="Libraries, accounts and backup" hint="Folders, who can sign in, database snapshot"><AdminPanel/></Group>
+    <Group title="Library folders" hint="Where series and films live"><Libraries/></Group>
+    {downloads && <>
+      <Group title="Download clients" hint="SABnzbd, NZBGet, qBittorrent, Transmission, Deluge"><DownloadClients/></Group>
+      <Group title="Indexers" hint="Where releases are found"><Indexers/></Group>
+    </>}
+    <Group title="Connected apps" hint="Sonarr, Radarr, players and tools"><Apps/></Group>
     {builtin && <>
+      <Group title="Artwork and episode lists" hint="Your TMDB key"><ArtworkKey/></Group>
       <Group title="Automatic searches" hint="Find missing episodes and films"><AutomaticSearch/></Group>
       <Group title="File naming" hint="How imports are named and moved"><NamingSettings/></Group>
       <Group title="Manual import" hint="Bring in a download yourself"><ManualImport/></Group>
       <Group title="Move from Sonarr or Radarr" hint="Preview first, then import"><MigrationWizard/></Group>
     </>}
+    <Group title="Accounts" hint="Who can sign in"><Accounts/></Group>
+    <Group title="Backup" hint="Database snapshot"><Backup/></Group>
     <Group title="Activity" hint="What changed, and when"><Activity/></Group>
   </section>;
 }

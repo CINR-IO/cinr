@@ -1,3 +1,53 @@
-import {useEffect,useState} from 'react';
-type Library={name:string;path:string;kind:string};type Account={name:string;role:string};
-export function AdminPanel(){const [libs,L]=useState<Library[]>([]),[users,U]=useState<Account[]>([]),[name,N]=useState(''),[password,P]=useState(''),[role,R]=useState('viewer'),[message,M]=useState(''),[query,Q]=useState(''),[kind,K]=useState('movie'),[result,S]=useState('');async function api(path:string,method='GET',body?:unknown){const r=await fetch(path,{method,headers:{'X-CINR-Action':'admin','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return r}async function refresh(){try{L(await(await api('/api/libraries')).json());U(await(await api('/api/users')).json())}catch(e){M(String(e))}}useEffect(()=>{refresh()},[]);async function run(fn:()=>Promise<void>){try{await fn();M('Saved')}catch(e){M(String(e))}}return <section><p role="status">{message}</p><h2>Libraries</h2>{libs.map((l,i)=><article key={i}><input aria-label="Library name" value={l.name} onChange={e=>L(v=>v.map((a,j)=>j===i?{...a,name:e.target.value}:a))}/><input aria-label="Mounted directory" value={l.path} onChange={e=>L(v=>v.map((a,j)=>j===i?{...a,path:e.target.value}:a))}/><select aria-label="Library type" value={l.kind} onChange={e=>L(v=>v.map((a,j)=>j===i?{...a,kind:e.target.value}:a))}>{['mixed','movies','television','music'].map(k=><option key={k}>{k}</option>)}</select><button onClick={()=>L(v=>v.filter((_,j)=>j!==i))}>Remove</button></article>)}<button onClick={()=>L(v=>[...v,{name:'',path:'/data/',kind:'mixed'}])}>Add library</button><button className="primary" onClick={()=>run(async()=>{await api('/api/libraries','POST',libs)})}>Save libraries</button><h2>Accounts</h2>{users.map(u=><p key={u.name}>{u.name} · {u.role} {u.name!=='admin'&&<button onClick={()=>{if(confirm('Remove account?'))run(async()=>{await api('/api/users/'+encodeURIComponent(u.name),'DELETE');await refresh()})}}>Remove</button>}</p>)}<input aria-label="Username" value={name} onChange={e=>N(e.target.value)}/><input aria-label="Password" type="password" value={password} onChange={e=>P(e.target.value)}/><select aria-label="Role" value={role} onChange={e=>R(e.target.value)}><option>viewer</option><option>admin</option></select><button className="primary" onClick={()=>run(async()=>{await api('/api/users','POST',{name,password,role});P('');await refresh()})}>Save account</button><h2>Backup</h2><button onClick={()=>run(async()=>{const r=await api('/api/backup','POST');const u=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=u;a.download='cinr-backup.db';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}>Download database snapshot</button><h2>Metadata search</h2><p>Uses TMDB. Configure your own API key. Results are not automatically matched.</p><input aria-label="Title" value={query} onChange={e=>Q(e.target.value)}/><select aria-label="Media type" value={kind} onChange={e=>K(e.target.value)}><option value="movie">Movie</option><option value="tv">Television</option></select><button onClick={()=>run(async()=>S(JSON.stringify(await(await api('/api/metadata?'+new URLSearchParams({q:query,kind}))).json(),null,2)))}>Search</button><h2>Missing file review</h2><button onClick={()=>run(async()=>S(JSON.stringify(await(await api('/api/reconcile')).json(),null,2)))}>Compare last two scans</button><pre>{result}</pre></section>}
+import React, {useState} from 'react';
+import {api, useAction, useLoad} from './api';
+import {Confirm, Notice} from './ui';
+
+type Account = {name: string; role: string};
+
+export function Accounts() {
+  const {data, reload} = useLoad<Account[]>('/api/users');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('viewer');
+  const [removing, setRemoving] = useState('');
+  const {message, failed, busy, run} = useAction();
+  return <section>
+    <Notice message={message} failed={failed}/>
+    {data?.map(u => <article className="account-row" key={u.name}>
+      <span>{u.name}, {u.role}</span>
+      {u.name !== 'admin' && <button className="button" onClick={() => setRemoving(u.name)}>Remove</button>}
+    </article>)}
+    <form onSubmit={e => { e.preventDefault(); run(async () => {
+      await api('/api/users', {name, password, role});
+      setPassword(''); await reload();
+      return 'Account saved';
+    }); }}>
+      <div className="form-grid">
+        <label>Username<input autoCapitalize="none" autoComplete="off" value={name} onChange={e => setName(e.target.value)}/></label>
+        <label>Password<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
+        <label>Can<select aria-label="Role" value={role} onChange={e => setRole(e.target.value)}><option value="viewer">Look only</option><option value="customer">Use their own playlists and TVs</option><option value="admin">Change everything</option></select></label>
+      </div>
+      <button className="button primary" disabled={busy || !name || !password}>Save account</button>
+    </form>
+    {removing && <Confirm title={`Remove ${removing}?`} action="Remove account" onClose={() => setRemoving('')}
+      onConfirm={() => run(async () => { await api('/api/users/' + encodeURIComponent(removing), undefined, 'DELETE'); await reload(); return 'Account removed'; })}>
+      <p>They are signed out.</p>
+    </Confirm>}
+  </section>;
+}
+
+export function Backup() {
+  const {message, failed, busy, run} = useAction();
+  return <section>
+    <p>A copy of the database. It does not include your media or the secret key that unlocks saved logins.</p>
+    <Notice message={message} failed={failed}/>
+    <button className="button" disabled={busy} onClick={() => run(async () => {
+      const r = await fetch('/api/backup', {method: 'POST', headers: {'X-CINR-Action': 'admin'}});
+      if (!r.ok) throw Error(await r.text());
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a');
+      a.href = url; a.download = 'cinr-backup.db'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    })}>Download database snapshot</button>
+  </section>;
+}

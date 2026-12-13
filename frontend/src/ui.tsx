@@ -3,6 +3,7 @@ import React, {useEffect, useRef, type CSSProperties, type ReactNode} from 'reac
 export type Title = {
   id: number; kind?: string; name: string; overview: string; poster: string; year: string;
   monitored: boolean; profile: number; missing: number; file_count: number;
+  tmdb?: number; path?: string; size?: number;
 };
 
 /** Reads JSON, returning null when the account or a switched-off module does not allow it. */
@@ -28,7 +29,7 @@ export function Art({name, poster, size = 'w342'}: {name: string; poster?: strin
 
 export function availability(t: Title): string {
   if (t.missing > 0) return t.missing === 1 ? '1 missing' : `${t.missing} missing`;
-  if (t.file_count > 0) return 'In your library';
+  if (t.file_count > 0) return 'On disk';
   return t.monitored ? 'Wanted' : 'Not monitored';
 }
 
@@ -53,6 +54,25 @@ export function Sheet({label, onClose, children}: {label: string; onClose: () =>
   </dialog>;
 }
 
+/** A message about the last action; failures are marked. */
+export function Notice({message, failed}: {message: string; failed?: boolean}) {
+  return <p className={failed ? 'notice bad' : 'notice'} role="status">{message}</p>;
+}
+
+/** Asks before something that cannot be undone. */
+export function Confirm({title, action, onConfirm, onClose, children}: {
+  title: string; action: string; onConfirm: () => void; onClose: () => void; children: ReactNode;
+}) {
+  return <Sheet label={title} onClose={onClose}>
+    <h2>{title}</h2>
+    {children}
+    <div className="actions">
+      <button className="button danger" onClick={() => { onConfirm(); onClose(); }}>{action}</button>
+      <button className="button" onClick={onClose}>Cancel</button>
+    </div>
+  </Sheet>;
+}
+
 const paths: Record<string, string> = {
   home: 'M4 11.5 12 5l8 6.5M6.5 10v9h11v-9',
   series: 'M4 7h16v11H4zM9 3l3 4 3-4',
@@ -66,6 +86,12 @@ const paths: Record<string, string> = {
   settings: 'M4 7h10m4 0h2M4 17h4m4 0h8M16 4.5v5M10 14.5v5',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   close: 'M6 6l12 12M18 6 6 18',
+  wanted: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z',
+  files: 'M4 6h6l2 2.5h8V19H4z',
+  livetv: 'M4 8h16v11H4zM8 3.5 12 8l4-4.5',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zm4.7-1.8L20 20',
+  list: 'M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01',
+  back: 'M14.5 5 8 12l6.5 7',
 };
 
 export function Icon({name}: {name: string}) {

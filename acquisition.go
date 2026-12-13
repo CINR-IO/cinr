@@ -674,6 +674,19 @@ func registerAcquisition(m *http.ServeMux, db *sql.DB, root string, box *secrets
 		}
 		http.NotFound(w, r)
 	})
+	m.HandleFunc("DELETE /api/indexers/{id}", func(w http.ResponseWriter, r *http.Request) {
+		res, e := db.Exec("DELETE FROM indexers WHERE id=?", pathID(r))
+		if e != nil {
+			http.Error(w, "Database error", 500)
+			return
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			http.NotFound(w, r)
+			return
+		}
+		audit("indexer removed")
+		w.WriteHeader(204)
+	})
 	registerDownloadClients(m, conns, audit)
 	m.HandleFunc("POST /api/media/{id}/search", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
