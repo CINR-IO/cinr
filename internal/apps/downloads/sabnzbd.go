@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -31,9 +32,21 @@ func (a *sabnzbd) call(ctx context.Context, mode string, v url.Values, out any) 
 	v.Set("mode", mode)
 	v.Set("apikey", a.key)
 	v.Set("output", "json")
-	var raw json.RawMessage
-	if err := a.http.Do(ctx, outbound.Request{Method: "POST", Path: "/api", Form: v}, &raw); err != nil {
+	res, err := a.http.Send(ctx, outbound.Request{Method: "POST", Path: "/api", Form: v})
+	if err != nil {
 		return err
+	}
+	// SABnzbd answers to IP addresses and to names on its list, which does not
+	// usually hold a container's name.
+	if res.Status == http.StatusForbidden && strings.Contains(string(res.Body), "Hostname verification failed") {
+		return errors.New("SABnzbd does not accept this address: add the name to host_whitelist in SABnzbd under Config, Special, or use its IP address")
+	}
+	if res.Status < 200 || res.Status > 299 {
+		return &outbound.StatusError{Code: res.Status}
+	}
+	var raw json.RawMessage
+	if err := json.Unmarshal(res.Body, &raw); err != nil {
+		return errors.New("the service sent an unexpected response; check the address")
 	}
 	var status struct {
 		Status *bool  `json:"status"`

@@ -110,6 +110,7 @@ database, so keep the backup.
 | Configuration is in use | Another CINR is using the same config folder; stop it |
 | A library folder is rejected | Use an existing folder under `/data`, not a link, not inside another library |
 | A download client fails | Use an address the container can reach, not `localhost` |
+| SABnzbd refuses the address | Add the name, such as `sabnzbd`, to `host_whitelist` under Config, Special, or use the NAS IP address |
 | SABnzbd puts a download in the default category | Create the category in SABnzbd first; it ignores ones it does not know |
 | A finished download is not found | Check both containers see the file, and the [path mapping](MANAGER.md#download-clients) |
 | A release is rejected | Check its size, the profile's order and scoring, and the existing file's quality |

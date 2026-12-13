@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -208,5 +209,18 @@ func TestProwlarr(t *testing.T) {
 	}
 	if stats, err := a.(apps.Stats).Stats(ctx); err != nil || stats[1].Value != 4 {
 		t.Fatal(stats, err)
+	}
+}
+
+// SABnzbd refuses names it does not know, which looks like a wrong key unless
+// it is said.
+func TestSABnzbdRefusedName(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "Access denied - Hostname verification failed: https://sabnzbd.org/hostname-check", http.StatusForbidden)
+	}))
+	defer server.Close()
+	_, err := build(t, "sabnzbd", apps.Settings{URL: server.URL, APIKey: "k"}).Test(ctx)
+	if err == nil || !strings.Contains(err.Error(), "host_whitelist") {
+		t.Fatalf("got %v", err)
 	}
 }
