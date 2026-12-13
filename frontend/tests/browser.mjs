@@ -5,15 +5,17 @@ import {mkdir} from 'node:fs/promises';
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8'}).trim();
 let browser;
 try{
- docker('run','-d','--name','cinr-browser','-p','127.0.0.1:18080:8080','-e','CINR_PASSWORD=browser-fixture-password','cinr:test');
+ docker('run','-d','--name','cinr-browser','-p','127.0.0.1:18080:8080','cinr:test');
  for(let i=0;i<30;i++){try{if((await fetch('http://127.0.0.1:18080/healthz')).ok)break}catch{};await new Promise(r=>setTimeout(r,1000))}
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:18080');await page.getByLabel('Username').fill('admin');await page.getByLabel('Password').fill('browser-fixture-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ // With no CINR_PASSWORD the first visitor creates the account.
+ await page.goto('http://127.0.0.1:18080');await page.locator('input[name=password]').fill('browser-fixture-password');await page.locator('input[name=confirm]').fill('browser-fixture-password');await page.getByRole('button',{name:'Create account',exact:true}).click();
  const next=name=>page.getByRole('button',{name,exact:true}).click();
  const heading=name=>page.getByRole('heading',{name,exact:true,level:1}).waitFor();
  // A new install opens on setup.
  await heading('Welcome to CINR');await next('Continue');
+ await heading('Connect your apps');await page.getByText('qBittorrent',{exact:true}).waitFor();await next('Continue');
  await heading('Where is your media?');await next('Choose series folder');await next('Use this folder');await next('Choose films folder');await next('Use this folder');await next('Save and continue');
  await heading('Artwork and episode lists');await next('Continue');
  await heading('Downloading');await next('Continue');
