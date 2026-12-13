@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {api, useAction, useLoad} from './api';
 import {formatProgress} from './format';
+import {Queues} from './queues';
 import {Notice} from './ui';
 
 type Job = {id: number; title_id: number; name: string; title: string; state: string; progress: number; error: string; created: number};
@@ -12,6 +13,13 @@ const stateName: Record<string, string> = {
 };
 const when = (seconds: number) => new Date(seconds * 1000).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 const views = [['queue', 'Queue'], ['history', 'History'], ['blocked', 'Blocked']] as const;
+
+/** CINR's own queue when it does the downloading, then what the connected apps are doing. */
+export function DownloadsPage({own}: {own: boolean}) {
+  return own
+    ? <><Downloads/><section className="downloads"><h2>In your apps</h2><Queues/></section></>
+    : <section className="downloads"><div className="page-head"><h1>Downloads</h1></div><Queues/></section>;
+}
 
 export function Downloads() {
   const jobs = useLoad<Job[]>('/api/downloads', 10000);

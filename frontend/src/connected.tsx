@@ -59,20 +59,75 @@ export function ConnectedLibrary({source, series}: {source: Source; series: bool
   </>;
 }
 
+type File = {path: string; size: number; quality?: string};
+type Episode = {id: string; season: number; number: number; title: string; air_date?: string; monitored: boolean; has_file: boolean; file?: File};
+type Full = {overview?: string; path?: string; size: number; file?: File; episodes: Episode[]};
+
+const bytes = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+
 function Details({source, item, series, reload, onClose}: {source: Source; item: Item; series: boolean; reload: () => Promise<void>; onClose: () => void}) {
   const {message, failed, busy, run} = useAction();
-  const base = `/api/connections/${source.id}/items/${item.id}`;
+  const root = `/api/connections/${source.id}`, base = `${root}/items/${item.id}`;
+  const full = useLoad<Full>(base, 30000);
+  const searching = `${source.name} is searching`;
+  const change = (action: () => Promise<unknown>, said: string) => run(async () => { await action(); await Promise.all([full.reload(), reload()]); return said; });
+  const seasons = [...new Set(full.data?.episodes.map(e => e.season) ?? [])].sort((a, b) => b - a);
+  const latest = seasons.find(n => n > 0) ?? seasons[0];
   return <Sheet label={item.title} onClose={onClose}>
     <h2>{item.title}</h2>
-    <p className="meta">{item.year ? `${item.year}, ` : ''}{state(item, series)}{series && item.have < item.total ? ' episodes' : ''}</p>
-    <Notice message={message} failed={failed}/>
+    <p className="meta">{item.year ? `${item.year}, ` : ''}{state(item, series)}{series && item.have < item.total ? ' episodes' : ''}{full.data?.size ? `, ${bytes(full.data.size)}` : ''}</p>
+    <Notice message={message || full.error} failed={failed || !!full.error}/>
     <div className="actions">
-      <button className="button primary" disabled={busy} onClick={() => run(async () => { await api(base + '/search', {}); return `${source.name} is searching`; })}>Search now</button>
-      <button className="button" disabled={busy} aria-pressed={item.monitored} onClick={() => run(async () => { await api(base + '/monitored', {monitored: !item.monitored}); await reload(); return item.monitored ? 'No longer monitored' : 'Monitored'; })}>
+      <button className="button primary" disabled={busy} onClick={() => run(async () => { await api(base + '/search', {}); return searching; })}>{series ? 'Search all missing' : 'Search now'}</button>
+      <button className="button" disabled={busy} onClick={() => change(() => api(base + '/monitored', {monitored: !item.monitored}), item.monitored ? 'No longer monitored' : 'Monitored')}>
         {item.monitored ? 'Stop monitoring' : 'Monitor'}
       </button>
     </div>
+    {full.data?.overview && <p>{full.data.overview}</p>}
+    {!full.data && !full.error && <p className="empty">Reading {source.name}.</p>}
+    {!series && full.data && <div className="on-file">
+      <h3>File</h3>
+      {full.data.file
+        ? <p className="meta path">{full.data.file.path}<br/>{[full.data.file.quality, bytes(full.data.file.size)].filter(Boolean).join(', ')}</p>
+        : <p className="meta">Nothing on disk yet.</p>}
+    </div>}
+    {full.data?.path && <p className="meta path">Folder: {full.data.path}</p>}
+    {seasons.map(season => <Season key={season} season={season} open={season === latest} busy={busy}
+      episodes={full.data!.episodes.filter(e => e.season === season).sort((a, b) => a.number - b.number)}
+      search={() => run(async () => { await api(root + '/episodes/search', {series: item.id, season}); return searching; })}
+      searchOne={e => run(async () => { await api(root + '/episodes/search', {episodes: [e.id]}); return searching; })}
+      monitor={(ids, monitored) => change(() => api(root + '/episodes/monitored', {episodes: ids, monitored}), monitored ? 'Monitored' : 'No longer monitored')}/>)}
   </Sheet>;
+}
+
+function Season({season, open: initial, episodes, busy, search, searchOne, monitor}: {season: number; open: boolean; episodes: Episode[]; busy: boolean;
+  search: () => void; searchOne: (e: Episode) => void; monitor: (ids: string[], monitored: boolean) => void}) {
+  const [open, setOpen] = useState(initial);
+  const have = episodes.filter(e => e.has_file).length;
+  const all = episodes.every(e => e.monitored);
+  const status = (e: Episode) => {
+    if (e.file) return [e.file.quality, bytes(e.file.size)].filter(Boolean).join(', ');
+    if (e.has_file) return 'On disk';
+    if (!e.air_date || new Date(e.air_date) > new Date()) return e.air_date ? 'Airs ' + day(e.air_date) : 'No air date';
+    return 'Missing, aired ' + day(e.air_date);
+  };
+  return <details className="season-block" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary><strong>{season ? `Season ${season}` : 'Specials'}</strong> <small>{have} of {episodes.length} on disk</small></summary>
+    <div className="actions">
+      <button className="button" disabled={busy} onClick={search}>Search season</button>
+      <button className="button" disabled={busy} onClick={() => monitor(episodes.map(e => e.id), !all)}>{all ? 'Stop monitoring season' : 'Monitor season'}</button>
+    </div>
+    <ul className="found">
+      {open && episodes.map(e => <li key={e.id}>
+        <span>{e.number}. {e.title}<small>{status(e)}{e.monitored ? '' : ', not monitored'}</small></span>
+        <span className="episode-actions">
+          <button className="button" disabled={busy} aria-pressed={e.monitored} aria-label={`Monitor episode ${e.number}`} onClick={() => monitor([e.id], !e.monitored)}>{e.monitored ? 'On' : 'Off'}</button>
+          <button className="button" disabled={busy} aria-label={`Search for episode ${e.number}`} onClick={() => searchOne(e)}>Search</button>
+        </span>
+      </li>)}
+    </ul>
+  </details>;
 }
 
 function Add({source, noun, added, onClose}: {source: Source; noun: string; added: () => Promise<void>; onClose: () => void}) {

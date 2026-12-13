@@ -8,7 +8,8 @@ after(()=>vite.close());
 test('every screen renders its controls before any data arrives',async()=>{
  const load=path=>vite.ssrLoadModule(path);
  const {Indexers,DownloadClients,AutomaticSearch}=await load('/src/acquisition.tsx');
- const {MigrationWizard,ManualImport,Calendar}=await load('/src/catalogue.tsx');
+ const {MigrationWizard,ManualImport}=await load('/src/catalogue.tsx');
+ const {Calendar}=await load('/src/calendar.tsx');
  const {MediaLibrary}=await load('/src/media.tsx');
  const {Settings}=await load('/src/settings.tsx');
  const {Health}=await load('/src/health.tsx');
@@ -24,7 +25,7 @@ test('every screen renders its controls before any data arrives',async()=>{
   [MigrationWizard,{},'Migration source'],
   [ManualImport,{},'Preview files'],
   [AutomaticSearch,{},'Enable automatic acquisition'],
-  [Calendar,{},'Release calendar'],
+  [Calendar,{own:true,admin:true},'Calendar'],
   [MediaLibrary,{kind:'tv'},'Add series'],
   [MediaLibrary,{kind:'movie',open:1},'Loading'],
   [Settings,{modules,changed(){}},'Turn parts of CINR on or off'],

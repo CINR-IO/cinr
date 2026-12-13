@@ -43,6 +43,34 @@ type Item struct {
 	Total      int    `json:"total"`
 }
 
+// File is a file an app holds for a title.
+type File struct {
+	Path    string `json:"path"`
+	Size    int64  `json:"size"`
+	Quality string `json:"quality,omitempty"`
+}
+
+// Episode is one episode of a series.
+type Episode struct {
+	ID        string     `json:"id"`
+	Season    int        `json:"season"`
+	Number    int        `json:"number"`
+	Title     string     `json:"title"`
+	AirDate   *time.Time `json:"air_date,omitempty"`
+	Monitored bool       `json:"monitored"`
+	HasFile   bool       `json:"has_file"`
+	File      *File      `json:"file,omitempty"`
+}
+
+// Details is everything about one title: a film's file, or a series' episodes.
+type Details struct {
+	Overview string    `json:"overview,omitempty"`
+	Path     string    `json:"path,omitempty"`
+	Size     int64     `json:"size"`
+	File     *File     `json:"file,omitempty"`
+	Episodes []Episode `json:"episodes"`
+}
+
 // Job is one download.
 type Job struct {
 	ID       string  `json:"id"`
@@ -142,6 +170,14 @@ type (
 	Monitor interface {
 		SetMonitored(ctx context.Context, id string, monitored bool) error
 	}
+	Detailer interface {
+		Details(ctx context.Context, id string) (Details, error)
+	}
+	Episodes interface {
+		SetEpisodesMonitored(ctx context.Context, ids []string, monitored bool) error
+		SearchEpisodes(ctx context.Context, ids []string) error
+		SearchSeason(ctx context.Context, id string, season int) error
+	}
 	Searcher interface {
 		SearchNow(ctx context.Context, id string) error
 	}
@@ -204,6 +240,8 @@ func Capabilities(a App) []string {
 	add(ok, "add-url")
 	_, ok = a.(Calendar)
 	add(ok, "calendar")
+	_, ok = a.(Detailer)
+	add(ok, "details")
 	_, ok = a.(NewsServers)
 	add(ok, "news-servers")
 	_, ok = a.(Stats)

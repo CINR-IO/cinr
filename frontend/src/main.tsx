@@ -2,8 +2,8 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/bricolage-grotesque';
 import './style.css';
-import {Calendar} from './catalogue';
-import {Downloads} from './activity';
+import {Calendar} from './calendar';
+import {DownloadsPage} from './activity';
 import {Files} from './files';
 import {LiveTV} from './livetv';
 import {Wanted} from './wanted';
@@ -81,15 +81,17 @@ function App() {
   const builtin = {tv: on('series') === 'builtin', movie: on('movies') === 'builtin'};
   const admin = me.role === 'admin', staff = admin || me.role === 'viewer';
   const own = builtin.tv || builtin.movie, downloads = on('downloads') !== 'off';
+  // Sonarr or Radarr, used from CINR.
+  const theirs = on('series') === 'connected' || on('movies') === 'connected';
   const liveTV = me.role === 'customer' || on('livetv') !== 'off';
   const pages = ([
     ['home', 'Home', me.role !== 'customer'],
     ['series', 'Series', staff && builtin.tv || admin && on('series') === 'connected'],
     ['movies', 'Films', staff && builtin.movie || admin && on('movies') === 'connected'],
     ['wanted', 'Wanted', staff && own],
-    ['downloads', 'Downloads', admin && downloads && own],
+    ['downloads', 'Downloads', admin && (downloads || theirs)],
     ['files', 'Files', staff && own],
-    ['calendar', 'Calendar', staff && builtin.tv],
+    ['calendar', 'Calendar', staff && builtin.tv || admin && (own || theirs)],
     ['livetv', liveTV ? 'Live TV' : 'TVs', true],
     ['discover', 'Discover', staff],
     ['settings', 'Settings', admin],
@@ -122,9 +124,9 @@ function App() {
       {current === 'home' && (me.role === 'customer' || modules.length > 0) && <Home role={me.role} builtin={builtin} liveTV={me.role === 'customer' || on('livetv') !== 'off'}/>}
       {(current === 'series' || current === 'movies') && modules.length > 0 && <LibraryPage key={current} series={current === 'series'} builtin={current === 'series' ? builtin.tv : builtin.movie} open={id} admin={admin}/>}
       {current === 'wanted' && <Wanted admin={admin}/>}
-      {current === 'downloads' && <Downloads/>}
+      {current === 'downloads' && <DownloadsPage own={own && downloads}/>}
       {current === 'files' && <Files admin={admin}/>}
-      {current === 'calendar' && <Calendar/>}
+      {current === 'calendar' && <Calendar own={builtin.tv} admin={admin}/>}
       {(current === 'livetv' || current === 'link') && <LiveTV key={current} liveTV={liveTV} code={current === 'link' ? pairCode : undefined}/>}
       {current === 'discover' && <Providers/>}
       {current === 'collections' && <Collections/>}

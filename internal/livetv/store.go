@@ -79,6 +79,20 @@ func New(db *sql.DB, box *secrets.Box) (*Service, error) {
 		channel_count INTEGER NOT NULL DEFAULT 0, stream_count INTEGER NOT NULL DEFAULT 0,
 		max_connections INTEGER NOT NULL DEFAULT 0, refreshed INTEGER NOT NULL DEFAULT 0,
 		error TEXT NOT NULL DEFAULT '')`)
+	if err != nil {
+		return nil, err
+	}
+	// Added after the first release.
+	var has int
+	if err = db.QueryRow("SELECT count(*) FROM pragma_table_info('playlists') WHERE name='guide_channels'").Scan(&has); err != nil {
+		return nil, err
+	}
+	if has == 0 {
+		// Zero makes the next pass reload, which fills the new column.
+		if _, err = db.Exec("ALTER TABLE playlists ADD COLUMN guide_channels BLOB; UPDATE playlists SET refreshed=0"); err != nil {
+			return nil, err
+		}
+	}
 	return &Service{db: db, box: box, now: time.Now, slots: make(chan struct{}, 2), busy: map[int64]bool{}}, err
 }
 
@@ -317,7 +331,7 @@ func unpack(data []byte, v any) error {
 }
 
 // load downloads a playlist and its guide.
-func (s *Service) load(ctx context.Context, kind string, src source, reach outbound.Reach) (streams []entry, connections int, guide map[string][]Programme, guideErr, err error) {
+func (s *Service) load(ctx context.Context, kind string, src source, reach outbound.Reach, picked []string) (streams []entry, connections int, guide map[string][]Programme, directory []guideChannel, guideErr, err error) {
 	guideURL, guideReach := src.GuideURL, reach
 	switch kind {
 	case Xtream:
@@ -355,7 +369,16 @@ func (s *Service) load(ctx context.Context, kind string, src source, reach outbo
 			wanted[strings.ToLower(e.GuideID)] = true
 		}
 	}
-	if guideURL == "" || len(wanted) == 0 {
+	for _, id := range picked {
+		wanted[id] = true
+	}
+	names := map[string]bool{}
+	for _, g := range group(streams, choices{}) {
+		if name := plain(g.Name); name != "" {
+			names[name] = true
+		}
+	}
+	if guideURL == "" {
 		return
 	}
 	body, openErr := open(ctx, guideURL, guideReach)
@@ -364,7 +387,7 @@ func (s *Service) load(ctx context.Context, kind string, src source, reach outbo
 		return
 	}
 	defer body.Close()
-	guide, guideErr = parseGuide(body, wanted, s.now())
+	guide, directory, guideErr = parseGuide(body, wanted, names, s.now())
 	return
 }
 
@@ -409,7 +432,17 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	if trusted {
 		reach = outbound.Network
 	}
-	streams, connections, guide, guideErr, err := s.load(ctx, kind, src, reach)
+	var before choices
+	if err := json.Unmarshal([]byte(rawChoices), &before); err != nil {
+		return err
+	}
+	var picked []string
+	for _, v := range before.Channels {
+		if v.Guide != "" {
+			picked = append(picked, v.Guide)
+		}
+	}
+	streams, connections, guide, directory, guideErr, err := s.load(ctx, kind, src, reach, picked)
 	if err == nil && len(streams) == 0 {
 		err = errors.New("no live channels were found")
 	}
@@ -442,7 +475,13 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 				return err
 			}
 		}
-		query, args = query+",guide=?", append(args, data)
+		var list []byte
+		if len(directory) > 0 {
+			if list, err = pack(directory); err != nil {
+				return err
+			}
+		}
+		query, args = query+",guide=?,guide_channels=?", append(args, data, list)
 	}
 	_, err = s.db.Exec(query+" WHERE id=?", append(args, id)...)
 	return err

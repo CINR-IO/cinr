@@ -107,9 +107,13 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		}
 		q := r.URL.Query()
 		search, category, filtered := strings.ToLower(q.Get("q")), q.Get("category"), q.Has("category")
+		if _, err := s.WhatIsOn(owner, id, list); err != nil {
+			return nil, err
+		}
+		noGuide := q.Get("guide") == "none"
 		out := []Channel{}
 		for _, c := range list {
-			if (!filtered || c.Category == category) && (search == "" || strings.Contains(strings.ToLower(c.Name), search)) {
+			if (!filtered || c.Category == category) && (!noGuide || c.NoGuide) && (search == "" || strings.Contains(strings.ToLower(c.Name), search)) {
 				out = append(out, c)
 			}
 		}
@@ -133,7 +137,34 @@ func (s *Service) Register(m *http.ServeMux, audit func(string)) {
 		if err := web.Decode(w, r, &v); err != nil {
 			return nil, err
 		}
-		return nil, s.EditChannel(owner, id, r.PathValue("key"), v)
+		if err := s.EditChannel(owner, id, r.PathValue("key"), v); err != nil {
+			return nil, err
+		}
+		// A newly picked guide channel may need its programmes downloading.
+		if v.Guide != nil && *v.Guide != "" {
+			listed, err := s.guideListed(id, strings.ToLower(strings.TrimSpace(*v.Guide)))
+			if err != nil {
+				return nil, err
+			}
+			if !listed {
+				return nil, s.Refresh(r.Context(), id)
+			}
+		}
+		return nil, nil
+	})
+	handle("POST /api/playlists/{id}/channels", func(w http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
+		var v struct {
+			Channels   []string `json:"channels"`
+			Hidden     *bool    `json:"hidden"`
+			NumberFrom *int     `json:"number_from"`
+		}
+		if err := web.Decode(w, r, &v); err != nil {
+			return nil, err
+		}
+		return nil, s.EditChannels(owner, id, v.Channels, v.Hidden, v.NumberFrom)
+	})
+	handle("GET /api/playlists/{id}/guide-channels", func(_ http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
+		return s.SearchGuide(owner, id, r.URL.Query().Get("q"))
 	})
 	handle("POST /api/playlists/{id}/channels/{key}/split", func(_ http.ResponseWriter, r *http.Request, owner string, id int64) (any, error) {
 		return nil, s.Split(owner, id, r.PathValue("key"))

@@ -1,10 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {api, useAction, useLoad} from './api';
+import {Channels} from './channels';
 import {Confirm, Notice, Sheet} from './ui';
 
 type Playlist = {id: number; name: string; kind: string; host: string; username?: string; channels: number; streams: number; max_connections?: number; has_guide: boolean; refreshed: number; error?: string};
-type Channel = {key: string; name: string; category: string; favourite: boolean; hidden: boolean; qualities: {label: string}[]};
-type Category = {name: string; channels: number; hidden: boolean};
 type TV = {id: number; name: string; platform: string; seen: number};
 type Server = {id: number; kind: string; name: string; url: string};
 
@@ -14,7 +13,9 @@ const platform = (id: string) => platforms[id] ?? id;
 const views = [['playlists', 'Playlists'], ['tvs', 'TVs'], ['servers', 'Media servers']] as const;
 
 export function LiveTV({liveTV, code}: {liveTV: boolean; code?: string}) {
-  const [view, setView] = useState<string>(code || !liveTV ? 'tvs' : 'playlists');
+  const [chosen, setView] = useState<string | null>(code ? 'tvs' : null);
+  // Whether Live TV is on is not known until the modules have loaded.
+  const view = chosen ?? (liveTV ? 'playlists' : 'tvs');
   return <section className="livetv">
     <div className="page-head"><h1>{liveTV ? 'Live TV' : 'Your TVs'}</h1></div>
     <div className="chips tabs" role="group" aria-label="Live TV view">
@@ -76,52 +77,6 @@ function Playlists() {
       <p>Your TVs stop showing its channels.</p>
     </Confirm>}
   </>;
-}
-
-/** Search, favourite, hide, and merge or split the quality versions of channels. */
-function Channels({playlist, onClose}: {playlist: Playlist; onClose: () => void}) {
-  const base = '/api/playlists/' + playlist.id;
-  const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const [limit, setLimit] = useState(60);
-  const params = new URLSearchParams();
-  if (query) params.set('q', query);
-  if (category !== null) params.set('category', category);
-  const channels = useLoad<Channel[]>(`${base}/channels?${params}`);
-  const categories = useLoad<Category[]>(base + '/categories');
-  const [picked, setPicked] = useState<string[]>([]);
-  const {message, failed, run} = useAction();
-  useEffect(() => { const t = setTimeout(() => { setQuery(typed.trim()); setLimit(60); }, 300); return () => clearTimeout(t); }, [typed]);
-  const act = (action: () => Promise<string | void>) => run(async () => { const said = await action(); await Promise.all([channels.reload(), categories.reload()]); return said; });
-  const edit = (c: Channel, change: object) => act(async () => { await api(`${base}/channels/${encodeURIComponent(c.key)}`, change); });
-  const current = categories.data?.find(c => c.name === category);
-
-  return <Sheet label={playlist.name + ' channels'} onClose={onClose}>
-    <h2>{playlist.name}</h2>
-    <Notice message={message || channels.error} failed={failed || !!channels.error}/>
-    <div className="search-row"><input type="search" aria-label="Search channels" placeholder="Search channels" value={typed} onChange={e => setTyped(e.target.value)}/></div>
-    <label>Group<select value={category === null ? 'all' : 'g:' + category} onChange={e => { setCategory(e.target.value === 'all' ? null : e.target.value.slice(2)); setLimit(60); }}>
-      <option value="all">All groups</option>
-      {categories.data?.map(c => <option key={c.name} value={'g:' + c.name}>{c.name || 'No group'} ({c.channels}){c.hidden ? ', hidden' : ''}</option>)}
-    </select></label>
-    {current && <button className="button" onClick={() => act(async () => { await api(base + '/categories', {name: current.name, hidden: !current.hidden}); })}>{current.hidden ? 'Show this group' : 'Hide this group'}</button>}
-    {picked.length > 1 && <button className="button primary" onClick={() => act(async () => { await api(base + '/merge', {channels: picked}); setPicked([]); return 'Channels merged'; })}>Merge {picked.length} into one channel</button>}
-    {channels.data && <p className="meta">{channels.data.length} channels. Tick two or more to merge them.</p>}
-    {channels.data?.slice(0, limit).map(c => <div className={c.hidden ? 'channel-row hidden' : 'channel-row'} key={c.key}>
-      <input type="checkbox" aria-label={'Select ' + c.name} checked={picked.includes(c.key)} onChange={e => setPicked(e.target.checked ? [...picked, c.key] : picked.filter(k => k !== c.key))}/>
-      <div>
-        <strong>{c.name}</strong>
-        <small>{c.qualities.map(q => q.label).join(', ')}{c.category && ' in ' + c.category}</small>
-        <div className="actions">
-          <button className="button" aria-pressed={c.favourite} onClick={() => edit(c, {favourite: !c.favourite})}>{c.favourite ? 'Favourite' : 'Add to favourites'}</button>
-          <button className="button" onClick={() => edit(c, {hidden: !c.hidden})}>{c.hidden ? 'Show' : 'Hide'}</button>
-          {c.qualities.length > 1 && <button className="button" onClick={() => act(async () => { await api(`${base}/channels/${encodeURIComponent(c.key)}/split`, {}); return 'Split into separate channels'; })}>Split</button>}
-        </div>
-      </div>
-    </div>)}
-    {(channels.data?.length ?? 0) > limit && <button className="button" onClick={() => setLimit(limit + 60)}>Show more</button>}
-  </Sheet>;
 }
 
 function TVs({code}: {code?: string}) {

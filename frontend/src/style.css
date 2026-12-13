@@ -344,3 +344,30 @@ input.code { font: 750 24px/1 var(--display); letter-spacing: .08em; text-align:
 .source { margin: 0 0 14px; }
 .found { list-style: none; margin: 8px 0 0; padding: 0; }
 .found li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+
+/* Channel editor: guide lines, inline edit and the bar for ticked channels. */
+.channel-row .on-now { color: var(--text); }
+.channel-row .no-guide { color: var(--muted); font-style: italic; }
+.channel-edit { margin-top: 10px; }
+.channel-edit label, .number-row label { display: block; margin: 8px 0; }
+.picked { position: sticky; bottom: 0; z-index: 3; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+.picked .actions { margin: 8px 0 0; }
+.number-row { display: flex; align-items: flex-end; gap: 8px; }
+.number-row label { flex: 1; min-width: 0; margin: 8px 0 0; }
+.number-row input { width: 100%; }
+.button[aria-pressed=true] { outline: 2px solid var(--link); }
+
+/* Connected queues. */
+.queue h2 small { font: 500 14px system-ui, sans-serif; color: var(--muted); }
+.queue .job h3 { overflow-wrap: anywhere; }
+a.airing:not([href]) { cursor: default; }
+
+/* Seasons and episodes of a Sonarr series. */
+.season-block { background: var(--raised); border-radius: 14px; padding: 4px 14px; margin: 8px 0; }
+.season-block > summary { cursor: pointer; padding: 10px 0; }
+.season-block > summary small { color: var(--muted); margin-left: 6px; }
+.season-block .found small { display: block; color: var(--muted); }
+.season-block .found li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.episode-actions { display: flex; gap: 6px; flex: none; }
+.season-block .button { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.sheet .season-block .button { background: var(--surface); }

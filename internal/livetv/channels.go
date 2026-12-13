@@ -23,6 +23,7 @@ type choice struct {
 	Hidden    bool   `json:"hidden,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Position  int    `json:"position,omitempty"`
+	Guide     string `json:"guide,omitempty"` // guide ID picked by hand
 }
 
 // Quality is one version of a channel. The URL is only filled in for TVs.
@@ -43,8 +44,14 @@ type Channel struct {
 	Hidden    bool      `json:"hidden"`
 	Review    string    `json:"review,omitempty"`
 	Qualities []Quality `json:"qualities"`
+	Number    int       `json:"number,omitempty"`
 
-	position int
+	// The web screen also gets what is on, and whether there is a guide at all.
+	Now         *Programme `json:"now,omitempty"`
+	Next        *Programme `json:"next,omitempty"`
+	NoGuide     bool       `json:"no_guide,omitempty"`
+	GuideChosen bool       `json:"guide_chosen,omitempty"`
+	listName    string     // the name the playlist gives, before any renaming
 }
 
 var labels = map[grouping.Quality]string{grouping.UHD: "4K", grouping.FHD: "FHD", grouping.HD: "HD", grouping.SD: "SD", grouping.Unknown: "Auto"}
@@ -70,7 +77,7 @@ func build(src source, streams []entry, c choices, withURLs bool) []Channel {
 	grouped := group(streams, c)
 	out := make([]Channel, 0, len(grouped))
 	for _, g := range grouped {
-		ch := Channel{Key: g.Key, Name: g.Name, Category: g.Category, Review: g.Review, Qualities: []Quality{}}
+		ch := Channel{Key: g.Key, Name: g.Name, listName: g.Name, Category: g.Category, Review: g.Review, Qualities: []Quality{}}
 		for _, v := range g.Versions {
 			e := byID[v.Stream.ID]
 			q := Quality{Label: labels[v.Quality], Stream: e.ID}
@@ -86,7 +93,7 @@ func build(src source, streams []entry, c choices, withURLs bool) []Channel {
 			}
 		}
 		own := c.Channels[g.Key]
-		ch.Favourite, ch.Hidden, ch.position = own.Favourite, own.Hidden || hidden[g.Category], own.Position
+		ch.Favourite, ch.Hidden, ch.Number = own.Favourite, own.Hidden || hidden[g.Category], own.Position
 		if own.Name != "" {
 			ch.Name = own.Name
 		}
@@ -95,14 +102,14 @@ func build(src source, streams []entry, c choices, withURLs bool) []Channel {
 	// Numbered channels come first in their order; the rest keep the list's.
 	slices.SortStableFunc(out, func(a, b Channel) int {
 		switch {
-		case a.position == b.position:
+		case a.Number == b.Number:
 			return 0
-		case a.position == 0:
+		case a.Number == 0:
 			return 1
-		case b.position == 0:
+		case b.Number == 0:
 			return -1
 		}
-		return cmp.Compare(a.position, b.position)
+		return cmp.Compare(a.Number, b.Number)
 	})
 	return out
 }
@@ -115,6 +122,9 @@ func (s *Service) Channels(owner string, id int64, includeHidden, withURLs bool)
 		return nil, err
 	}
 	all := build(src, streams, c, withURLs)
+	if err := s.matchGuide(id, all, c.Channels); err != nil {
+		return nil, err
+	}
 	if !includeHidden {
 		all = slices.DeleteFunc(all, func(ch Channel) bool { return ch.Hidden })
 	}
@@ -204,11 +214,50 @@ type ChannelEdit struct {
 	Hidden    *bool   `json:"hidden"`
 	Name      *string `json:"name"`
 	Position  *int    `json:"position"`
+	Guide     *string `json:"guide"`
 }
 
-// EditChannel saves a favourite, hidden flag, name or number.
+// EditChannels hides or shows several channels, or numbers them in the order
+// given, starting at numberFrom.
+func (s *Service) EditChannels(owner string, id int64, keys []string, hidden *bool, numberFrom *int) error {
+	if len(keys) == 0 || len(keys) > 5000 || (hidden == nil && numberFrom == nil) {
+		return web.BadRequest("Choose channels and what to change")
+	}
+	if numberFrom != nil && (*numberFrom < 0 || *numberFrom > 90_000) {
+		return web.BadRequest("Choose a number from 1 to 90000, or 0 to clear")
+	}
+	return s.change(owner, id, func(c *choices, streams []entry) error {
+		known := map[string]bool{}
+		for _, g := range group(streams, *c) {
+			known[g.Key] = true
+		}
+		for i, key := range keys {
+			if !known[key] {
+				return web.NotFound("Channel not found")
+			}
+			v := c.Channels[key]
+			if hidden != nil {
+				v.Hidden = *hidden
+			}
+			if numberFrom != nil {
+				v.Position = 0
+				if *numberFrom > 0 {
+					v.Position = *numberFrom + i
+				}
+			}
+			if v == (choice{}) {
+				delete(c.Channels, key)
+			} else {
+				c.Channels[key] = v
+			}
+		}
+		return nil
+	})
+}
+
+// EditChannel saves a favourite, hidden flag, name, number or guide match.
 func (s *Service) EditChannel(owner string, id int64, key string, e ChannelEdit) error {
-	if (e.Name != nil && len(*e.Name) > 200) || (e.Position != nil && (*e.Position < 0 || *e.Position > 100_000)) {
+	if (e.Name != nil && len(*e.Name) > 200) || (e.Position != nil && (*e.Position < 0 || *e.Position > 100_000)) || (e.Guide != nil && len(*e.Guide) > 200) {
 		return web.BadRequest("Invalid channel change")
 	}
 	return s.change(owner, id, func(c *choices, streams []entry) error {
@@ -227,6 +276,9 @@ func (s *Service) EditChannel(owner string, id int64, key string, e ChannelEdit)
 		}
 		if e.Position != nil {
 			v.Position = *e.Position
+		}
+		if e.Guide != nil {
+			v.Guide = strings.ToLower(strings.TrimSpace(*e.Guide))
 		}
 		if v == (choice{}) {
 			delete(c.Channels, key)

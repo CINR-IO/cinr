@@ -140,6 +140,42 @@ func (s *Store) Register(m *http.ServeMux, audit func(string)) {
 		changed(c, "search started")
 		return nil, nil
 	})
+	handle("GET /api/connections/{id}/items/{item}", func(_ http.ResponseWriter, r *http.Request, app apps.App, _ Connection) (any, error) {
+		a, ok := app.(apps.Detailer)
+		if !ok {
+			return nil, apps.ErrUnsupported
+		}
+		return a.Details(r.Context(), r.PathValue("item"))
+	})
+	episodes := func(pattern, what string, act func(ctx context.Context, a apps.Episodes, v episodeRequest) error) {
+		handle(pattern, func(w http.ResponseWriter, r *http.Request, app apps.App, c Connection) (any, error) {
+			a, ok := app.(apps.Episodes)
+			if !ok {
+				return nil, apps.ErrUnsupported
+			}
+			var v episodeRequest
+			if err := web.Decode(w, r, &v); err != nil {
+				return nil, err
+			}
+			if err := act(r.Context(), a, v); err != nil {
+				return nil, err
+			}
+			changed(c, what)
+			return nil, nil
+		})
+	}
+	episodes("POST /api/connections/{id}/episodes/monitored", "episode monitoring changed", func(ctx context.Context, a apps.Episodes, v episodeRequest) error {
+		if v.Monitored == nil {
+			return web.BadRequest("Say whether to monitor")
+		}
+		return a.SetEpisodesMonitored(ctx, v.Episodes, *v.Monitored)
+	})
+	episodes("POST /api/connections/{id}/episodes/search", "episode search started", func(ctx context.Context, a apps.Episodes, v episodeRequest) error {
+		if v.Season != nil {
+			return a.SearchSeason(ctx, v.Series, *v.Season)
+		}
+		return a.SearchEpisodes(ctx, v.Episodes)
+	})
 	handle("GET /api/connections/{id}/queue", func(_ http.ResponseWriter, r *http.Request, app apps.App, _ Connection) (any, error) {
 		a, ok := app.(apps.Queue)
 		if !ok {
@@ -354,4 +390,12 @@ func downloadLink(link string) bool {
 		return false
 	}
 	return u.Scheme == "magnet" || ((u.Scheme == "http" || u.Scheme == "https") && u.Host != "")
+}
+
+// episodeRequest names episodes, or one season of a series.
+type episodeRequest struct {
+	Episodes  []string `json:"episodes"`
+	Series    string   `json:"series"`
+	Season    *int     `json:"season"`
+	Monitored *bool    `json:"monitored"`
 }
