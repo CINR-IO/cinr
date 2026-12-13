@@ -14,7 +14,8 @@ paywalls. The operator supplies external services. No hosted CINR account is
 required.
 
 Playback of your own library stays with a media server such as Silo, Jellyfin or
-Emby. The TV apps are future work. Native comics, music, books, audiobooks and
+Emby. The TV app is at an early stage: live TV
+on Samsung. Native comics, music, books, audiobooks and
 download engines are deferred until the TV and film alpha is complete.
 
 See [features](FEATURES.md) for what works today and [the roadmap](ROADMAP.md)

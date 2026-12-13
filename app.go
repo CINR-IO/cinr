@@ -162,8 +162,30 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		if tvApp(w, r) {
+			return
+		}
 		public.ServeHTTP(w, r)
 	}), nil
+}
+
+// tvApp lets the packaged TV app, whose pages come from a file on the set, read
+// the routes made for it. Those routes use the TV's own token and never a
+// cookie. It reports whether the request was a preflight and is now answered.
+func tvApp(w http.ResponseWriter, r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if (origin != "null" && origin != "file://") || (r.URL.Path != "/healthz" && !strings.HasPrefix(r.URL.Path, "/api/tv/")) {
+		return false
+	}
+	w.Header().Set("Access-Control-Allow-Origin", origin)
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+	w.Header().Add("Vary", "Origin")
+	if r.Method != http.MethodOptions {
+		return false
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return true
 }
 
 // Routes that only make sense while CINR runs series or films itself.

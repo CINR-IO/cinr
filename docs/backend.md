@@ -164,6 +164,10 @@ Manage TVs and media servers with `GET /api/devices`, `POST|DELETE
 - `POST /api/tv/playlists/{id}/channels/{key}` with `{favourite}`
 - `DELETE /api/tv/session` unpairs
 
+The packaged TV app loads from a file on the set, so `/api/tv/` and `/healthz`
+allow requests from the `null` and `file://` origins. These routes use the TV's
+token, never a cookie. No other route allows another origin.
+
 ## Secrets and addresses
 
 App credentials, indexer keys, playlist addresses, stream lists, the TMDB key and

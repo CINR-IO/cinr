@@ -35,6 +35,8 @@ Sonarr and Radarr parity and production readiness are not claimed.
 - TV guide from XMLTV or the provider.
 - TV pairing by QR code or short code, and the API a TV app uses.
 - WireGuard VPN per playlist.
+- A first Samsung TV app, built from source: pairing, channels, guide and
+  playback. Not yet tried on a real TV.
 
 ## Platform
 
@@ -47,7 +49,8 @@ Sonarr and Radarr parity and production readiness are not claimed.
 
 - [ ] Files or releases that hold several episodes.
 - [ ] Translation of compound Arr custom formats and advanced naming tokens.
-- [ ] TV apps for Samsung, LG, Android TV, Fire TV and Apple TV.
+- [ ] Testing the Samsung app on real sets, and media servers and films in it.
+- [ ] TV apps for LG, Android TV, Fire TV and Apple TV.
 - [ ] A cinr.io website.
 - [ ] Running comics, audiobooks, music or books inside CINR.
 - [ ] OpenVPN.

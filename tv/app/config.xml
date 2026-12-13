@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://cinr.io/tv" version="0.1.0" viewmodes="maximized">
+    <tizen:application id="CinrTv0001.Cinr" package="CinrTv0001" required_version="5.0"/>
+    <name>Cinr</name>
+    <icon src="icon.png"/>
+    <content src="index.html"/>
+    <!-- The server address is the user's own, so it cannot be listed here. -->
+    <access origin="*" subdomains="true"/>
+    <tizen:content-security-policy>default-src *; script-src 'self' $WEBAPIS; style-src 'self'; img-src * data:; object-src 'self';</tizen:content-security-policy>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

@@ -6,5 +6,6 @@ cache
 frontend/node_modules
 frontend/dist
 frontend/browser-artifacts
+tv
 **/__pycache__
 *.log

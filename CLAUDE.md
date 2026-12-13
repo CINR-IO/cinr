@@ -18,8 +18,8 @@ as a module, following `docs/modular-media-architecture.md`, so each side can be
 - Samsung first, including Tizen 5.0. Then LG, Android TV, Fire TV and Apple TV.
 - Recommended: keep indexer and download features in the web app, out of the TV app, to reduce
   app store review risk.
-- `ROADMAP.md` currently places playback clients after the TV/movie alpha. Confirm the order with
-  the owner and update the roadmap before starting app code.
+- The owner moved the Samsung app ahead of the TV/movie alpha on 13 December 2026. `ROADMAP.md`
+  has the order. Confirm with the owner before starting another platform's app.
 
 ## Experts
 

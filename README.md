@@ -9,7 +9,9 @@ SQLite and React and licensed under AGPL-3.0.
 - **Live TV:** M3U and Xtream playlists, channel editing, a TV guide, TV pairing
   and an optional [VPN](docs/VPN.md).
 
-Every area can be switched off. The TV apps are not built yet.
+Every area can be switched off. A first [Samsung TV app](tv/README.md) can be
+built from source; it has not been tried on a real TV yet. There are no apps for
+other TVs yet.
 
 ## Status
 

@@ -47,6 +47,13 @@ jobs:
           name: browser-screenshots
           path: frontend/browser-artifacts/
           if-no-files-found: ignore
+      - name: Test the Samsung TV app
+        run: npm ci --no-audit --no-fund && npx playwright install chromium && npm test
+        working-directory: tv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinr-samsung-unsigned
+          path: tv/dist/
       - name: Start the NAS compose file with no folders made and no password
         run: |
           docker tag cinr:test ghcr.io/cinr-io/cinr:latest

@@ -18,7 +18,12 @@ cd frontend
 npm ci
 npm test
 npm run build
+cd ../tv
+npm ci
+npm test
 ```
+
+The [Samsung TV app](tv/README.md) is in `tv/`; its tests need a Chromium.
 
 Commit dependency changes with `go.mod`, `go.sum` or the npm lockfile.
 

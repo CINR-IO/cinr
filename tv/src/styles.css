@@ -1,0 +1,85 @@
+/* The Auger/Silo look, at 1920x1080. Chromium 63: no flexbox gap, inset,
+   aspect-ratio, min(), max(), clamp() or :focus-visible. */
+@font-face { font-family: "Inter"; src: url("fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #ededed; font-family: "Inter", sans-serif; font-size: 24px; letter-spacing: -0.015em; }
+/* AVPlay draws underneath the page, so the page is clear while playing. */
+html.playing, body.playing { background: transparent; }
+#av, #video { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; visibility: hidden; }
+body.playing #av, body.playing #video { visibility: visible; }
+#video[hidden] { display: none; }
+#screen { position: relative; width: 1920px; height: 1080px; }
+.hidden { display: none !important; }
+.wordmark { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; }
+.hint, .note { color: rgba(237, 237, 237, 0.6); }
+
+.button { display: inline-block; padding: 18px 36px; border-radius: 40px; background: rgba(255, 255, 255, 0.14); font-weight: 600; white-space: nowrap; }
+.button.on { background: #fff; color: #000; }
+
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 1080px; text-align: center; }
+.center > * { margin-bottom: 32px; }
+.address { width: 900px; padding: 24px 32px; font: inherit; font-size: 32px; color: #ededed; background: #15171c; border: 3px solid transparent; border-radius: 16px; outline: none; }
+.address:focus { border-color: #fff; }
+
+.pair { display: flex; align-items: center; justify-content: space-between; height: 1080px; padding: 0 160px; }
+.pair-text { width: 900px; }
+.pair-text > * { margin-bottom: 28px; }
+.code { font-size: 96px; font-weight: 800; letter-spacing: 0.06em; }
+.qr { width: 480px; height: 480px; background: #fff; border-radius: 24px; overflow: hidden; }
+.qr svg { display: block; width: 480px; height: 480px; }
+
+.live { position: relative; height: 1080px; }
+.live > header { display: flex; align-items: center; height: 130px; padding: 0 64px; }
+.live .playlist { flex: 1; margin-left: 40px; color: rgba(237, 237, 237, 0.6); }
+.status { position: absolute; top: 140px; left: 64px; }
+.columns { display: flex; position: absolute; top: 190px; left: 64px; width: 1792px; height: 850px; }
+.columns > .list:first-child { width: 360px; margin-right: 32px; }
+.columns > .list:nth-child(2) { width: 860px; margin-right: 40px; }
+.details { width: 500px; height: 850px; overflow: hidden; }
+
+.row { border-radius: 14px; border: 2px solid transparent; }
+.row.on { background: rgba(255, 255, 255, 0.14); }
+.list.focused .row.on { background: #ededed; color: #000; }
+.empty { padding: 24px; color: rgba(237, 237, 237, 0.6); }
+
+.group { display: flex; align-items: center; justify-content: space-between; height: 72px; margin-bottom: 4px; padding: 0 24px; }
+.group span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.group small { margin-left: 16px; opacity: 0.6; }
+
+.channel { display: flex; align-items: center; height: 102px; margin-bottom: 4px; padding: 0 24px; }
+.number { width: 72px; opacity: 0.6; }
+.logo { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 110px; height: 70px; margin-right: 24px; overflow: hidden; background: #15171c; color: #ededed; border-radius: 10px; font-weight: 700; }
+.logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.names { flex: 1; min-width: 0; }
+.names strong, .names small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.names small { font-size: 20px; opacity: 0.6; }
+.progress { display: block; flex-shrink: 0; width: 120px; height: 6px; margin-left: 24px; overflow: hidden; background: rgba(128, 128, 128, 0.45); border-radius: 3px; }
+.progress i { display: block; height: 6px; background: currentColor; }
+
+.details h2 { font-size: 36px; margin-bottom: 8px; }
+.versions { margin-bottom: 32px; color: rgba(237, 237, 237, 0.6); }
+.now h3 { margin: 6px 0 14px; font-size: 28px; }
+.now .progress { width: 500px; margin: 0 0 16px; }
+.when, .about, .later { color: rgba(237, 237, 237, 0.6); }
+.about { max-height: 130px; margin-bottom: 28px; overflow: hidden; line-height: 1.4; }
+.later { display: flex; margin-bottom: 14px; white-space: nowrap; overflow: hidden; }
+.later span { width: 100px; flex-shrink: 0; color: #ededed; }
+.details .hint { margin-top: 28px; font-size: 20px; }
+
+.menu { position: absolute; top: 130px; left: 64px; width: 560px; padding: 16px; background: #15171c; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 24px; }
+.option { padding: 20px 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.live.playing > header, .live.playing > .status, .live.playing > .columns { display: none; }
+.player { position: relative; width: 1920px; height: 1080px; }
+.spinner { position: absolute; top: 500px; left: 860px; width: 200px; padding: 18px 0; text-align: center; background: rgba(0, 0, 0, 0.7); border-radius: 40px; }
+.message { position: absolute; top: 64px; left: 360px; width: 1200px; padding: 24px; text-align: center; background: rgba(0, 0, 0, 0.82); border-radius: 20px; }
+.overlay { position: absolute; bottom: 0; left: 0; width: 1920px; padding: 80px 96px 56px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.92) 30%); }
+.info { display: flex; align-items: flex-start; margin-bottom: 36px; }
+.info .logo { width: 200px; height: 130px; margin-right: 40px; font-size: 48px; }
+.what { flex: 1; min-width: 0; }
+.what h2 { font-size: 44px; margin-bottom: 12px; }
+.what .progress { width: 700px; margin: 12px 0; }
+.next { color: rgba(237, 237, 237, 0.6); }
+.actions { display: flex; }
+.actions .button { margin-right: 20px; }
