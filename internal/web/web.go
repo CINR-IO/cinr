@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -136,6 +137,14 @@ func (l *Limiter) prune(now time.Time) {
 			delete(l.keys, k)
 		}
 	}
+}
+
+// HTTPS reports whether the visitor reached CINR over HTTPS, directly or through
+// a reverse proxy. Use it only to tighten what that same visitor receives (a
+// Secure cookie, an https link): the header can be sent by anyone.
+func HTTPS(r *http.Request) bool {
+	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
 // ClientIP is the connecting address. Forwarding headers are not trusted.

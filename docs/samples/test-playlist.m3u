@@ -1,0 +1,19 @@
+#EXTM3U
+#EXTINF:-1 group-title="Sports",Test Sports Football FHD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=1
+#EXTINF:-1 group-title="Sports",Test Sports Football HD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=2
+#EXTINF:-1 group-title="Sports",Test Sports Football SD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=3
+#EXTINF:-1 group-title="Sports",Test Sports Golf HD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=4
+#EXTINF:-1 group-title="Sports",Test Sports Golf SD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=5
+#EXTINF:-1 group-title="News",Test News FHD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=6
+#EXTINF:-1 group-title="News",Test News SD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=7
+#EXTINF:-1 group-title="Entertainment",Test One HD
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=8
+#EXTINF:-1 group-title="Entertainment",Test Two
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8?channel=9

@@ -11,7 +11,7 @@ RUN rm -rf web
 COPY --from=webbuild /ui/dist/ web/
 RUN go mod tidy && CGO_ENABLED=0 go test ./... && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /cinr .
 FROM alpine:3.22
-RUN mkdir /config /data /downloads && chown 1000:1000 /config /data /downloads
+RUN mkdir -p /config /data/tv /data/movies /downloads && chown -R 1000:1000 /config /data /downloads
 COPY --from=build /cinr /usr/local/bin/cinr
 USER 1000:1000
 EXPOSE 8080

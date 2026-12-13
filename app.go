@@ -30,7 +30,9 @@ type serverConfig struct {
 	password     string
 	publicURL    string
 	secureCookie bool
-	box          *secrets.Box
+	// detectHTTPS applies when secureCookie was not set either way.
+	detectHTTPS bool
+	box         *secrets.Box
 }
 
 // catalog lists every app CINR can connect to. A new connector is added here.
@@ -52,6 +54,9 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	accounts, e := auth.New(db, cfg.secureCookie, audit)
 	if e != nil {
 		return nil, e
+	}
+	if cfg.detectHTTPS {
+		accounts.DetectHTTPS()
 	}
 	if e = accounts.EnsureAdmin(cfg.password); e != nil {
 		return nil, e

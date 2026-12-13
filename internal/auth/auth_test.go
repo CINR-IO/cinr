@@ -19,6 +19,30 @@ import (
 
 const adminPassword = "a-long-admin-password"
 
+func TestCookieFollowsHTTPSWhenNotConfigured(t *testing.T) {
+	for _, c := range []struct {
+		proto          string
+		detect, secure bool
+	}{{"", true, false}, {"https", true, true}, {"http", true, false}, {"https", false, false}} {
+		site, s := newSite(t)
+		if c.detect {
+			s.DetectHTTPS()
+		}
+		form := url.Values{"username": {"admin"}, "password": {adminPassword}}
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.proto != "" {
+			r.Header.Set("X-Forwarded-Proto", c.proto)
+		}
+		w := httptest.NewRecorder()
+		site.handler.ServeHTTP(w, r)
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].Secure != c.secure {
+			t.Fatalf("proto %q detect %v: cookies %v", c.proto, c.detect, cookies)
+		}
+	}
+}
+
 func TestMain(m *testing.M) {
 	cost = bcrypt.MinCost
 	os.Exit(m.Run())

@@ -76,12 +76,14 @@ func With(r *http.Request, u User) *http.Request {
 
 // Service holds the account database.
 type Service struct {
-	db            *sql.DB
-	audit         func(string)
-	secureCookie  bool
-	byIP, byName  *web.Limiter
-	unknownHash   []byte
-	removalChecks []func(tx *sql.Tx, name string) error
+	db           *sql.DB
+	audit        func(string)
+	secureCookie bool
+	// cookieFollowsRequest marks the cookie Secure whenever sign-in used HTTPS.
+	cookieFollowsRequest bool
+	byIP, byName         *web.Limiter
+	unknownHash          []byte
+	removalChecks        []func(tx *sql.Tx, name string) error
 }
 
 // New prepares the tables and upgrades older ones.
@@ -101,6 +103,9 @@ func New(db *sql.DB, secureCookie bool, audit func(string)) (*Service, error) {
 		byName: web.NewLimiter(20, 500*time.Millisecond),
 	}, nil
 }
+
+// DetectHTTPS is for installs that do not say whether they are behind HTTPS.
+func (s *Service) DetectHTTPS() { s.cookieFollowsRequest = true }
 
 // OnRemove adds cleanup that runs when an account is deleted.
 func (s *Service) OnRemove(fn func(tx *sql.Tx, name string) error) {

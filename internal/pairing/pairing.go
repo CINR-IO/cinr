@@ -159,7 +159,7 @@ func (s *Service) address(r *http.Request) string {
 		return s.publicURL
 	}
 	scheme := "http"
-	if r.TLS != nil {
+	if web.HTTPS(r) {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host

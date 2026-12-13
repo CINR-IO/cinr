@@ -34,7 +34,7 @@ func (s *Service) Public(m *http.ServeMux) {
 			web.Fail(w, err)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: Cookie, Value: secret, Path: "/", HttpOnly: true, Secure: s.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLife / time.Second)})
+		http.SetCookie(w, &http.Cookie{Name: Cookie, Value: secret, Path: "/", HttpOnly: true, Secure: s.secureCookie || s.cookieFollowsRequest && web.HTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLife / time.Second)})
 		s.audit("login")
 		http.Redirect(w, r, afterLogin(r.PostForm.Get("code")), http.StatusSeeOther)
 	})

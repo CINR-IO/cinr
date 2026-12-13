@@ -49,6 +49,7 @@ func main() {
 		password:     os.Getenv("CINR_PASSWORD"),
 		publicURL:    os.Getenv("CINR_PUBLIC_URL"),
 		secureCookie: os.Getenv("CINR_SECURE_COOKIE") == "true",
+		detectHTTPS:  os.Getenv("CINR_SECURE_COOKIE") == "",
 		box:          box,
 	})
 	if e != nil {

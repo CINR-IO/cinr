@@ -12,6 +12,7 @@ and remaining limitations. Use isolated media and download directories during ev
 
 ## Installation
 
+- [Coolify quick test](docs/COOLIFY.md): one-file deployment with generated passwords.
 - [Docker installation](docs/INSTALL.md): prerequisites, deployment options and first startup.
 - [UGREEN NAS installation](docs/UGREEN_INSTALL.md): UGOS Pro, persistent folders,
   permissions, configuration, integrations, updates and recovery.
