@@ -4,7 +4,7 @@ go 1.23.1
 
 require (
 	golang.org/x/crypto v0.37.0
-	golang.zx2c4.com/wireguard v0.0.0-20261024230952-b3bc704ef0ee
+	golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee
 	modernc.org/sqlite v1.34.5
 )
 
