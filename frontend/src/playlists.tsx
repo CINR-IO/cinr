@@ -5,7 +5,7 @@ import {Confirm, Notice} from './ui';
 import {Connection, type Location} from './vpn';
 import {when} from './tvs';
 
-export type Playlist = {id: number; name: string; kind: string; host: string; username?: string; channels: number; streams: number; max_connections?: number; has_guide: boolean; refreshed: number; error?: string; vpn: number};
+export type Playlist = {id: number; name: string; kind: string; host: string; username?: string; channels: number; streams: number; movies: number; series: number; max_connections?: number; has_guide: boolean; refreshed: number; error?: string; vpn: number};
 
 export function Playlists({admin}: {admin: boolean}) {
   const {data, reload} = useLoad<Playlist[]>('/api/playlists');
@@ -22,6 +22,7 @@ export function Playlists({admin}: {admin: boolean}) {
     <div className="tiles">{data?.map(p => <article className="tile" key={p.id}>
       <h3>{p.name}</h3>
       <p className="meta">{p.channels} channels from {p.streams} streams. {p.host}</p>
+      {p.movies + p.series > 0 && <p className="meta">{p.movies} films and {p.series} series</p>}
       <p className="meta">Updated {when(p.refreshed)}{p.has_guide ? ', with TV guide' : ''}</p>
       {p.error && <p className="reason">{p.error}</p>}
       {locations.length > 0

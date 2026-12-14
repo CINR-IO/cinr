@@ -1,8 +1,7 @@
 # Cinr for Samsung TVs
 
-Live TV from your CINR server, for Samsung sets from 2019 (Tizen 5.0) onwards.
-It pairs with a QR code or short code, lists your channels with what is on, and
-plays them.
+Live TV, the TV guide, films and series from your CINR server, for Samsung sets
+from 2019 (Tizen 5.0) onwards. It pairs with a QR code or short code.
 
 **Not yet tried on a real TV.** It is tested in a desktop browser with a
 pretend player, which cannot show how a set plays video.
@@ -37,10 +36,14 @@ then scan the code with your phone and approve the TV.
 
 | Button | Does |
 | --- | --- |
-| Arrows | Move. In the player, up and down change channel. |
+| Arrows | Move. Up from the top of a list reaches Live TV, Guide, Movies and Series. |
 | OK | Watch. Hold it on a channel to add or remove a favourite. |
-| Channel up and down | Change channel, or jump a page in the list. |
+| Channel up and down | Change channel, or jump a page in a list. |
 | Back | Go back one step. |
+
+In live TV, up and down change channel. In a film or episode, OK pauses, left and
+right skip 10 seconds, and the rewind and fast forward buttons skip a minute.
+CINR remembers where you stopped, and the next episode follows on.
 
 If a stream will not start or stalls, the app tries the channel's other
 versions. **Quality** in the player picks which one it tries first.

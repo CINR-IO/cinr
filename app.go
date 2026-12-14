@@ -169,10 +169,11 @@ func tvApp(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// refreshPlaylists reloads stale playlists.
+// refreshPlaylists reloads stale playlists, first just after starting so that
+// an upgrade which needs them reloaded does not wait an hour.
 func refreshPlaylists(playlists *livetv.Service) {
-	for {
-		time.Sleep(time.Hour)
+	for wait := 10 * time.Second; ; wait = time.Hour {
+		time.Sleep(wait)
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Minute)
 		if e := playlists.RefreshDue(ctx); e != nil {
 			log.Print("playlist refresh failed: ", e)

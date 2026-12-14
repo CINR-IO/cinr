@@ -1,7 +1,19 @@
 // The CINR server's TV API. XMLHttpRequest, because Chromium 63 cannot cancel
 // or time out a fetch.
 
-export interface Playlist { id: number; name: string; channels: number; has_guide: boolean }
+export interface Playlist { id: number; name: string; channels: number; has_guide: boolean; movies: number; series: number }
+export interface Title { id: string; name: string; category: string; poster?: string; year?: string; rating?: string }
+export interface Titles { total: number; items: Title[] }
+export interface Shelf { name: string; count: number }
+export interface OnDemand { movies: {total: number; categories: Shelf[]}; series: {total: number; categories: Shelf[]} }
+export type Kind = 'movie' | 'series';
+export interface Resume extends Title { kind: Kind; episode?: string; position: number; duration: number }
+export interface Film extends Title { plot?: string; genre?: string; duration?: number; url: string; position?: number }
+export interface Episode {
+  id: string; name?: string; season: number; number: number; plot?: string;
+  duration?: number; url: string; position?: number; watched?: boolean;
+}
+export interface Show extends Title { plot?: string; genre?: string; episodes: Episode[]; next?: string }
 export interface Quality { label: string; url?: string }
 export interface Programme { start: number; stop: number; title: string; description?: string }
 export interface Channel {

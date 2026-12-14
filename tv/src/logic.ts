@@ -56,3 +56,11 @@ export function clock(seconds: number): string {
   const d = new Date(seconds * 1000);
   return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
 }
+
+/** A running time: 4:05 or 1:32:00. */
+export function length(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => ('0' + n).slice(-2);
+  const hours = Math.floor(s / 3600), minutes = Math.floor(s / 60) % 60;
+  return (hours ? hours + ':' + pad(minutes) : String(minutes)) + ':' + pad(s % 60);
+}

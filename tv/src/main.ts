@@ -1,10 +1,16 @@
 import {go, screen, setRoutes} from './app';
 import {Key, registerKeys} from './platform';
+import {guideScreen} from './screens/guide';
+import {libraryScreen} from './screens/library';
 import {liveScreen} from './screens/live';
 import {pairScreen} from './screens/pair';
 import {serverScreen} from './screens/server';
 
-setRoutes({server: serverScreen, pair: pairScreen, live: liveScreen});
+setRoutes({
+  server: serverScreen,
+  pair: pairScreen,
+  tab: name => name === 'live' ? liveScreen() : name === 'guide' ? guideScreen() : libraryScreen(name === 'movies' ? 'movie' : 'series'),
+});
 
 document.addEventListener('keydown', event => {
   const current = screen();

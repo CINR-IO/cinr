@@ -1,23 +1,16 @@
 // Channels: categories on the left, channels in the middle, the guide on the right.
-import type {Category, Channel, Config, Playlist, Programme} from '../api';
-import {api, go, save, saved} from '../app';
+import type {Channel, Programme} from '../api';
+import {api, go, save} from '../app';
+import {forget, library as openLibrary, loadGuide, place, type Library} from '../data';
 import {clock, groups, progress, schedule, type Group} from '../logic';
 import {exitApp, isBack, Key} from '../platform';
-import {fill, h, List, wordmark, type Screen} from '../ui';
+import {header} from '../tabs';
+import {fill, h, List, type Screen} from '../ui';
 import {playerScreen} from './player';
 
-export type Guide = Record<string, Programme[]>;
-
-/** Everything about the open playlist, kept while the player is on top. */
-export interface Library {
-  playlists: Playlist[];
-  playlist: Playlist;
-  channels: Channel[];
-  guide: Guide;
-}
+export type {Library};
 
 const holdMs = 650;
-const guideEvery = 30 * 60 * 1000;
 
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 export const programmes = (library: Library, c: Channel) => library.guide[c.guide_id || ''];
@@ -45,13 +38,12 @@ export function toggleFavourite(library: Library, c: Channel): Promise<void> {
 }
 
 export function liveScreen(): Screen {
-  const title = h('p', 'playlist', '');
-  const time = h('p', 'clock', clock(nowSeconds()));
+  const top = header('live', () => showColumn());
   const status = h('p', 'status', 'Loading channels…');
   const details = h('aside', 'details');
   let library: Library | undefined;
   let column: 'groups' | 'channels' = 'channels';
-  let closed = false, pressed = 0, guideLoaded = 0;
+  let closed = false, pressed = 0;
   let menu: List<{label: string; run(): void}> | undefined;
   let child: Screen | undefined;
 
@@ -81,61 +73,61 @@ export function liveScreen(): Screen {
   };
 
   const showColumn = () => {
-    groupList.focus(column === 'groups');
-    channelList.focus(column === 'channels');
+    groupList.focus(!top.focused && column === 'groups');
+    channelList.focus(!top.focused && column === 'channels');
   };
+
+  const toTabs = () => { top.focus(); showColumn(); };
 
   const openGroup = () => {
     const g = groupList.item;
-    if (g && g !== 'settings') channelList.set(g.channels);
+    if (g && g !== 'settings') {
+      channelList.set(g.channels);
+      place.group = g.name;
+      place.kind = g.kind;
+    }
     showDetails();
   };
 
   /** Rebuilds the lists, staying on the same group and channel. */
   const refresh = () => {
     if (!library) return;
-    const group = groupList.item, key = channelList.item?.key;
+    const group = groupList.item || (place.group ? {name: place.group, kind: place.kind, channels: []} as Group : undefined), key = channelList.item?.key;
     const all: (Group | 'settings')[] = [...groups(library.channels), 'settings'];
     let at = all.findIndex(g => g !== 'settings' && group !== 'settings' && group !== undefined && g.name === group.name && g.kind === group.kind);
     if (at < 0) at = all.findIndex(g => g !== 'settings' && g.kind === 'all');
     groupList.set(all, at);
     const chosen = all[at] as Group;
+    place.group = chosen.name;
+    place.kind = chosen.kind;
     channelList.set(chosen.channels, Math.max(0, chosen.channels.map(c => c.key).indexOf(key || '')));
     showColumn();
     showDetails();
   };
 
-  const loadGuide = () => {
+  const guide = () => {
     const open = library;
-    if (!open || !open.playlist.has_guide) return;
-    guideLoaded = Date.now();
-    api<Guide>('/api/tv/playlists/' + open.playlist.id + '/guide?hours=12').then(guide => {
-      if (closed || library !== open) return;
-      open.guide = guide;
+    if (!open) return;
+    loadGuide(open).then(changed => {
+      if (closed || !changed || library !== open) return;
       channelList.draw();
       showDetails();
-    }).catch(() => { /* channels still play without it */ });
+    });
   };
 
   const load = () => {
     status.textContent = 'Loading channels…';
-    api<Config>('/api/tv/config').then(config => {
+    openLibrary().then(found => {
       if (closed) return;
-      const playlist = config.playlists.filter(p => p.id === saved.playlist)[0] || config.playlists[0];
-      if (!playlist) {
+      if (!found) {
         status.textContent = 'No playlists yet. Add one in CINR under Live TV, then press OK.';
         return;
       }
-      title.textContent = playlist.name;
-      const base = '/api/tv/playlists/' + playlist.id;
-      return Promise.all([api<Channel[]>(base + '/channels'), api<Category[]>(base + '/categories')]).then(([channels, categories]) => {
-        if (closed) return;
-        const hidden = new Set(categories.filter(c => c.hidden).map(c => c.name));
-        library = {playlists: config.playlists, playlist, channels: channels.filter(c => !hidden.has(c.category)), guide: {}};
-        status.textContent = library.channels.length ? '' : 'This playlist has no channels to show.';
-        refresh();
-        loadGuide();
-      });
+      library = found;
+      top.title(found.playlist.name);
+      status.textContent = found.channels.length ? '' : found.playlist.movies || found.playlist.series ? 'This playlist has no live channels. Its films and series are under Movies and Series.' : 'This playlist has no channels to show.';
+      refresh();
+      guide();
     }).catch(error => {
       if (!closed && error.status !== 401) status.textContent = error.message + '. Press OK to try again.';
     });
@@ -150,12 +142,12 @@ export function liveScreen(): Screen {
     closeMenu();
     const items = (library?.playlists || []).map(p => ({
       label: (library && p.id === library.playlist.id ? '● ' : '') + p.name,
-      run: () => { save({playlist: p.id}); go.live(); },
+      run: () => { save({playlist: p.id}); forget(); place.group = ''; go.live(); },
     }));
     items.push(
-      {label: 'Reload channels', run: () => go.live()},
+      {label: 'Reload channels', run: () => { forget(); go.live(); }},
       {label: 'Change server', run: () => go.server()},
-      {label: 'Unlink this TV', run: () => { api('/api/tv/session', undefined, 'DELETE').catch(() => {}).then(() => { save({token: '', playlist: 0}); go.pair(); }); }},
+      {label: 'Unlink this TV', run: () => { api('/api/tv/session', undefined, 'DELETE').catch(() => {}).then(() => { forget(); save({token: '', playlist: 0}); go.pair(); }); }},
     );
     menu = new List<{label: string; run(): void}>(9, item => h('div', 'option', item.label));
     menu.el.classList.add('menu');
@@ -186,14 +178,14 @@ export function liveScreen(): Screen {
   };
 
   const el = h('section', 'live',
-    h('header', '', wordmark(), title, time),
+    top.el,
     status,
     h('div', 'columns', groupList.el, channelList.el, details));
 
   const ticker = window.setInterval(() => {
-    time.textContent = clock(nowSeconds());
+    top.tick();
     if (child || !library) return;
-    if (Date.now() - guideLoaded > guideEvery) loadGuide();
+    guide();
     channelList.draw();
     showDetails();
   }, 30000);
@@ -214,14 +206,17 @@ export function liveScreen(): Screen {
         else if (isBack(code) || code === Key.Left) closeMenu();
         return true;
       }
+      if (top.focused) return top.key(code);
       if (!library) {
         if (code === Key.Enter) load();
+        else if (code === Key.Up) toTabs();
         else if (isBack(code)) exitApp();
         return true;
       }
       const list = column === 'groups' ? groupList : channelList;
       const step = code === Key.Up ? -1 : code === Key.Down ? 1 : code === Key.ChannelUp || code === Key.PageUp ? -8 : code === Key.ChannelDown || code === Key.PageDown ? 8 : 0;
-      if (step) {
+      if (code === Key.Up && list.index <= 0) toTabs();
+      else if (step) {
         list.move(step);
         if (column === 'groups') openGroup(); else showDetails();
       } else if (code === Key.Left) {
@@ -234,7 +229,7 @@ export function liveScreen(): Screen {
         // Act on release, so that holding OK can mean something else.
         if (!pressed) pressed = Date.now();
       } else if (isBack(code)) {
-        if (column === 'channels') { column = 'groups'; showColumn(); } else exitApp();
+        if (column === 'channels') { column = 'groups'; showColumn(); } else toTabs();
       } else return false;
       return true;
     },

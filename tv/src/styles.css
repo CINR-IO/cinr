@@ -86,3 +86,68 @@ body.playing #av, body.playing #video { visibility: visible; }
 .next { color: rgba(237, 237, 237, 0.6); }
 .actions { display: flex; }
 .actions .button { margin-right: 20px; }
+
+/* The tabs across the top. */
+.tabs { display: flex; margin-left: 48px; }
+.tab { margin-right: 8px; padding: 14px 28px; border-radius: 40px; font-weight: 600; color: rgba(237, 237, 237, 0.6); }
+.tab.here { color: #ededed; background: rgba(255, 255, 255, 0.14); }
+.tab.on { color: #000; background: #fff; }
+.live > header .playlist, header .playlist { flex: 1; min-width: 0; margin-right: 32px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: rgba(237, 237, 237, 0.6); }
+
+/* The guide. */
+.guide, .vod { position: relative; height: 1080px; }
+.guide > header, .vod > header { display: flex; align-items: center; height: 130px; padding: 0 64px; }
+.guide-about { position: absolute; top: 132px; left: 64px; width: 1792px; height: 180px; overflow: hidden; }
+.guide-about h2 { font-size: 36px; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guide-about .about { width: 1300px; max-height: 68px; margin: 8px 0 0; }
+.times { position: absolute; top: 324px; left: 64px; width: 1792px; height: 40px; color: rgba(237, 237, 237, 0.6); }
+.group-name { display: block; width: 340px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.time { position: absolute; top: 0; }
+.grid { position: absolute; top: 372px; left: 64px; width: 1792px; }
+.guide-row { display: flex; height: 98px; }
+.who { display: flex; align-items: center; width: 360px; height: 92px; padding-right: 16px; opacity: 0.7; }
+.who.here { opacity: 1; }
+.who .logo { width: 96px; height: 62px; margin-right: 16px; }
+.who strong { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.line { position: relative; width: 1432px; height: 92px; overflow: hidden; }
+.show { position: absolute; top: 0; display: flex; align-items: center; height: 92px; overflow: hidden; background: #15171c; border-radius: 12px; }
+.show span { padding: 0 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.show.on { background: #ededed; color: #000; }
+.now-line { position: absolute; top: 0; width: 3px; height: 92px; background: rgba(255, 255, 255, 0.5); }
+.show.none { width: 1428px; color: rgba(237, 237, 237, 0.4); background: #0a0a0a; }
+.guide.playing > header, .guide.playing > .status, .guide.playing > .page { display: none; }
+
+/* Films and series. */
+.vod .columns > .list:first-child { width: 360px; margin-right: 32px; }
+.right { position: relative; width: 1400px; height: 850px; }
+.search { display: block; width: 1400px; margin-bottom: 24px; padding: 18px 32px; font: inherit; font-size: 28px; color: #ededed; background: #15171c; border: 3px solid #fff; border-radius: 16px; outline: none; }
+.vod.searching .posters { height: 760px; overflow: hidden; }
+.posters { display: flex; flex-wrap: wrap; align-content: flex-start; width: 1432px; padding: 8px 0 0 8px; }
+.card { width: 216px; height: 418px; margin: 0 20px 4px 0; }
+.art { display: flex; align-items: center; justify-content: center; width: 216px; height: 324px; overflow: hidden; background: #15171c; border: 4px solid transparent; border-radius: 14px; text-align: center; }
+.art span { max-height: 180px; padding: 0 16px; overflow: hidden; color: rgba(237, 237, 237, 0.6); font-weight: 600; }
+.art img { width: 100%; height: 100%; object-fit: cover; }
+.posters.focused .card.on .art { border-color: #fff; transform: scale(1.04); }
+.card .progress { width: 196px; margin: -18px 0 12px 10px; position: relative; }
+.card .name { margin-top: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 22px; }
+.card small { display: block; font-size: 18px; color: rgba(237, 237, 237, 0.6); }
+.vod.playing > header, .vod.playing > .status, .vod.playing > .columns { display: none; }
+
+.detail { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #000; }
+.detail > .poster { position: absolute; top: 120px; left: 96px; }
+.poster .art { width: 440px; height: 660px; }
+.detail > .what { position: absolute; top: 112px; left: 620px; width: 1200px; }
+.detail .what h2 { font-size: 56px; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.facts { margin-bottom: 24px; color: rgba(237, 237, 237, 0.6); }
+.detail .about { max-height: 135px; margin-bottom: 32px; }
+.seasons { display: flex; margin-bottom: 24px; overflow: hidden; }
+.seasons .button { margin-right: 16px; padding: 14px 28px; background: transparent; }
+.seasons .button.here { background: rgba(255, 255, 255, 0.14); }
+.seasons .button.on { background: #fff; }
+.episode { display: flex; align-items: center; height: 100px; margin-bottom: 6px; padding: 0 24px; }
+.detail.playing { background: transparent; }
+.detail.playing > .poster, .detail.playing > .what { display: none; }
+
+.overlay > h2 { font-size: 44px; margin-bottom: 8px; }
+.overlay > .progress { width: 1728px; margin: 24px 0 14px; }
+.times-line { color: rgba(237, 237, 237, 0.6); }

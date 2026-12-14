@@ -9,10 +9,13 @@ CINR is in alpha. This is the one list of what works and what does not.
 - Channel editor: rename, number, hide, favourite, merge, split, and matching to
   the guide.
 - TV guide from XMLTV or the provider.
+- Films and series from a playlist, with episodes grouped into seasons and the
+  place you stopped remembered.
 - TV pairing by QR code or short code, with the API a TV app uses.
 - WireGuard VPN per playlist.
-- A first Samsung TV app, built from source: pairing, channels, guide and
-  playback. Not yet tried on a real TV.
+- A first Samsung TV app, built from source: pairing, channels, a guide grid,
+  films and series with posters and search, and playback with pause and skip.
+  Not yet tried on a real TV.
 - Administrator and user accounts, and an activity log.
 - Daily and manual database snapshots, with offline restore.
 - Web app for phone and desktop in light, dark or system appearance.
@@ -21,9 +24,9 @@ CINR is in alpha. This is the one list of what works and what does not.
 ## Not done yet
 
 - [ ] Testing the Samsung app on real sets.
-- [ ] Films and series from a playlist. They are skipped today.
 - [ ] Catch-up and timeshift.
-- [ ] A full guide grid, search and a parental PIN on the TV.
+- [ ] Search for live channels and a parental PIN on the TV.
+- [ ] Choosing audio and subtitle tracks.
 - [ ] TV apps for LG, Android TV, Fire TV and Apple TV.
 - [ ] The Silo plugin.
 - [ ] OpenVPN.

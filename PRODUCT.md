@@ -6,8 +6,8 @@ without the payment.
 
 - **Server and web app:** playlists, channel editing, TV guide, TV pairing,
   accounts and an optional VPN per playlist.
-- **TV app:** live TV and the TV guide from your CINR server, with films and series from your
-  playlist next. It has the Auger/Silo look.
+- **TV app:** live TV, the TV guide, films and series from your CINR server. It has
+  the Auger/Silo look.
 - **Silo plugin (planned):** the same edited playlist inside Silo's web app,
   linked with the same code as a TV.
 

@@ -18,8 +18,10 @@ export function save(change: Partial<Saved>) {
   try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (_) { /* kept until the app closes */ }
 }
 
+export type Tab = 'live' | 'guide' | 'movies' | 'series';
+
 let current: Screen | undefined;
-let routes: {server(message?: string): Screen; pair(): Screen; live(): Screen};
+let routes: {server(message?: string): Screen; pair(): Screen; tab(name: Tab): Screen};
 
 export const go = {
   to(screen: Screen) {
@@ -31,7 +33,8 @@ export const go = {
   },
   server(message?: string) { go.to(routes.server(message)); },
   pair() { go.to(routes.pair()); },
-  live() { go.to(routes.live()); },
+  tab(name: Tab) { go.to(routes.tab(name)); },
+  live() { go.tab('live'); },
   /** Where to start: whatever is still missing comes first. */
   start() {
     if (!saved.server) go.server();

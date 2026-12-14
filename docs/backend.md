@@ -7,7 +7,7 @@ How CINR's server is put together, and the API the web app and TV apps build on.
 | Package | What it owns |
 | --- | --- |
 | `internal/auth` | Accounts, roles, web sessions, app tokens, sign-in limits |
-| `internal/livetv` | Playlists (M3U and Xtream), channels, guide |
+| `internal/livetv` | Playlists (M3U and Xtream), channels, guide, films and series |
 | `internal/channels` | Merging FHD, HD and SD streams into one channel |
 | `internal/pairing` | TV pairing, paired TVs and the TV API |
 | `internal/vpn` | WireGuard locations and the tunnels used for live TV |
@@ -65,6 +65,12 @@ or `4K`. Untagged streams are never merged automatically. A channel carries a
 `review` note when the merge looks doubtful. Playlists refresh every 12 hours.
 A failed refresh keeps the channels already stored.
 
+Films and series come from the same playlist. In an M3U list they are the
+entries under `/movie/` or `/series/`, or ending in a video file type; names with
+`S01E02` become episodes of one series. For Xtream they come from the provider's
+own lists, and episodes are fetched when a series is opened. They are stored
+sealed, because their addresses carry the login.
+
 ### VPN locations (admin)
 
 - `GET|POST /api/vpn` with `{name, config}`
@@ -94,6 +100,14 @@ Manage TVs with `GET /api/devices` and `POST|DELETE /api/devices/{id}`.
 - `GET /api/tv/playlists/{id}/categories`, `/guide?hours=`
 - `POST /api/tv/playlists/{id}/channels/{key}` with `{favourite}`
 - `DELETE /api/tv/session` unpairs
+- `GET /api/tv/playlists/{id}/library`: how many films and series, by category
+- `GET /api/tv/playlists/{id}/movies` and `/series` with `?category=&q=&sort=newest&offset=&limit=`,
+  at most 100 at a time
+- `GET /api/tv/playlists/{id}/movies/{item}` and `/series/{item}`: the details
+  and the addresses to play
+- `GET /api/tv/playlists/{id}/watching`: what to carry on with
+- `POST /api/tv/playlists/{id}/watching` with `{kind, item, episode, position, duration}`,
+  in seconds
 
 The packaged TV app loads from a file on the set, so `/api/tv/` and `/healthz`
 allow requests from the `null` and `file://` origins. These routes use the TV's

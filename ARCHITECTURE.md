@@ -7,7 +7,8 @@ app in `tv/` is separate and talks to the server over the TV API.
 ## Parts
 
 - `internal/auth`: accounts, roles, sessions and app tokens.
-- `internal/livetv` and `internal/channels`: playlists, channels and the guide.
+- `internal/livetv` and `internal/channels`: playlists, channels, the guide, and
+  films, series and watching progress.
 - `internal/pairing`: the code flow and what a paired TV may read.
 - `internal/vpn` and `internal/relay`: WireGuard tunnels, and passing VPN streams
   on to a TV.

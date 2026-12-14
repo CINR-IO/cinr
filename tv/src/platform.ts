@@ -13,12 +13,13 @@ export const Key = {
   Back: 10009, Escape: 27, Backspace: 8,
   ChannelUp: 427, ChannelDown: 428, PageUp: 33, PageDown: 34,
   ImeDone: 65376, ImeCancel: 65385,
+  PlayPause: 10252, Play: 415, Pause: 19, Stop: 413, Rewind: 412, FastForward: 417,
 };
 
 export const isBack = (code: number) => code === Key.Back || code === Key.Escape || code === Key.Backspace;
 
 export function registerKeys() {
-  for (const name of ['ChannelUp', 'ChannelDown']) {
+  for (const name of ['ChannelUp', 'ChannelDown', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaRewind', 'MediaFastForward']) {
     try { window.tizen?.tvinputdevice.registerKey(name); } catch (_) { /* not on this set */ }
   }
 }

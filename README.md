@@ -8,6 +8,7 @@ CINR provides no channels. You bring a playlist you are allowed to watch.
 
 - **Playlists:** M3U and Xtream, with FHD, HD and SD merged into one channel.
 - **Channels:** rename, number, hide, merge and split, with a TV guide.
+- **Films and series:** what your playlist holds, with resume on the TV.
 - **TVs:** link by QR code or short code. A first
   [Samsung app](tv/README.md) is built from source and has not been tried on a
   real TV yet.
