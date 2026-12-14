@@ -30,9 +30,6 @@ func (s *Service) Public(m *http.ServeMux) {
 	// playlist adds a route for one of the account's playlists.
 	playlist := func(pattern string, fn func(w http.ResponseWriter, r *http.Request, d Device, id int64) (any, error)) {
 		handle(pattern, func(w http.ResponseWriter, r *http.Request, d Device) (any, error) {
-			if !s.liveTV() {
-				return nil, web.NotFound("Live TV is switched off")
-			}
 			id, err := web.ID(r, "id")
 			if err != nil {
 				return nil, err
@@ -104,33 +101,19 @@ func (s *Service) Owner(device int64) (string, error) {
 	return owner, err
 }
 
-func (s *Service) liveTV() bool { return s.LiveTV == nil || s.LiveTV() }
-
 // config is everything a TV needs after pairing and on each start.
 func (s *Service) config(_ http.ResponseWriter, _ *http.Request, d Device) (any, error) {
-	servers, err := s.servers(d.Owner)
+	playlists, err := s.playlists.List(d.Owner)
 	if err != nil {
 		return nil, err
 	}
-	playlists := []livetv.Playlist{}
-	if s.liveTV() {
-		if playlists, err = s.playlists.List(d.Owner); err != nil {
-			return nil, err
-		}
-		// The TV needs no details of the provider's account.
-		for i := range playlists {
-			playlists[i].Host, playlists[i].Username, playlists[i].Error, playlists[i].VPN = "", "", "", 0
-		}
-	}
-	var series, movies bool
-	if s.Catalogue != nil {
-		series, movies = s.Catalogue()
+	// The TV needs no details of the provider's account.
+	for i := range playlists {
+		playlists[i].Host, playlists[i].Username, playlists[i].Error, playlists[i].VPN = "", "", "", 0
 	}
 	return map[string]any{
-		"account":       d.Owner,
-		"device":        map[string]any{"id": d.ID, "name": d.Name},
-		"playlists":     playlists,
-		"media_servers": servers,
-		"catalogue":     map[string]bool{"series": series, "movies": movies},
+		"account":   d.Owner,
+		"device":    map[string]any{"id": d.ID, "name": d.Name},
+		"playlists": playlists,
 	}, nil
 }

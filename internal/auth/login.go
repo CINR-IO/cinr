@@ -27,7 +27,7 @@ func writeLogin(w http.ResponseWriter, status int, problem, code string) {
 	if pairCode.MatchString(code) {
 		form = strings.Replace(form, "<!--code-->", `<input type="hidden" name="code" value="`+code+`">`, 1)
 	}
-	writePage(w, status, "Sign in", "Your films, series and live TV, on your own server.", problem, form)
+	writePage(w, status, "Sign in", "Your live TV, on your own server.", problem, form)
 }
 
 // writeCreate renders the first-visit page that makes the admin account.

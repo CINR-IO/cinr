@@ -1,37 +1,34 @@
 # CINR
 
-CINR is a self-hosted manager for your media stack and live TV, built with Go,
-SQLite and React and licensed under AGPL-3.0.
+CINR puts your own IPTV playlists on your TV. Add a playlist from your phone or
+computer, tidy the channels, and link the TV by scanning a code. You host it
+yourself, it is open source (AGPL-3.0) and nothing is behind a payment.
 
-- **Series and films:** run them in CINR, or keep Sonarr and Radarr and use them
-  from CINR.
-- **Your other apps:** download clients, players and tools on one dashboard.
-- **Live TV:** M3U and Xtream playlists, channel editing, a TV guide, TV pairing
-  and an optional [VPN](docs/VPN.md).
+CINR provides no channels. You bring a playlist you are allowed to watch.
 
-Every area can be switched off. A first [Samsung TV app](tv/README.md) can be
-built from source; it has not been tried on a real TV yet. There are no apps for
-other TVs yet.
+- **Playlists:** M3U and Xtream, with FHD, HD and SD merged into one channel.
+- **Channels:** rename, number, hide, merge and split, with a TV guide.
+- **TVs:** link by QR code or short code. A first
+  [Samsung app](tv/README.md) is built from source and has not been tried on a
+  real TV yet.
+- **VPN:** send a playlist and its streams through [your own VPN](docs/VPN.md),
+  so the TV needs nothing installed.
 
-## Status
-
-CINR is in alpha and is not declared production-ready. [Features](FEATURES.md)
-lists what works and what is missing. Try it on separate media and download
-folders first.
+CINR is in alpha. [Features](FEATURES.md) lists what works and what is missing.
 
 ## Install
 
 - [NAS, using the ready-made image](docs/NAS.md): one Compose file, nothing to build.
-- [Coolify](docs/COOLIFY.md): generates the passwords for you.
-- [Other ways and all settings](docs/INSTALL.md): build from source, development,
-  updates and troubleshooting.
+- [Coolify](docs/COOLIFY.md): generates the password and key for you.
+- [From source, all settings and updates](docs/INSTALL.md).
 
-## Use
+[Backup and restore](docs/backup.md)
 
-- [Series and films](docs/MANAGER.md): folders, quality, indexers, downloads,
-  imports, moving from Sonarr and Radarr, collections.
-- [VPN for live TV](docs/VPN.md)
-- [Backup and restore](docs/backup.md)
+## Coming from the media manager
+
+CINR used to manage series, films and downloads too. That version is kept at the
+`last-manager` tag; this one is an IPTV player. See
+[updating](docs/INSTALL.md#update) before moving an existing install.
 
 ## Develop
 

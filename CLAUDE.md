@@ -4,22 +4,21 @@ Read `PRODUCT.md`, `ARCHITECTURE.md` and `DEVELOPMENT.md` first.
 
 ## What CINR is
 
-CINR is a base for migrating arr stacks into one manager. Migration from Sonarr and Radarr, the
-catalogue and acquisition are that manager's job. TV pairing, playlists and source logins join it
-as a module, following `docs/modular-media-architecture.md`, so each side can be switched off.
+CINR is an open-source, self-hosted IPTV player: playlists, channel editing, TV guide, TV pairing
+and a VPN per playlist, with a TV app. It plays what a playlist holds: live TV, and films and series.
+The owner requires films, series and the TV guide. The owner removed the Sonarr/Radarr, download
+and file library manager on 14 December 2026; do not bring it back. That version is at the
+`last-manager` tag.
 
 ## TV app direction
 
-- One TV app for live TV and media servers, with the Auger/Silo look, licensed AGPL-3.0.
-- Setups: Cinr live TV + Silo; Cinr live TV + Jellyfin or Emby; Silo only.
-- CINR's catalogue and automation are an optional layer the TV app can switch on.
+- One CINR TV app, showing what a CINR server offers, with the Auger/Silo look, AGPL-3.0.
+- A Silo plugin shows the same edited playlist in Silo's web app, linked by code. Silo rules out
+  live TV, so the plugin is unofficial and web only.
+- No paid blockers, ever. No hosted account is required.
 - Build on this Go, SQLite and React codebase. Do not add a second backend.
-- No hosted account is required. A cinr.io service, if offered, is optional.
 - Samsung first, including Tizen 5.0. Then LG, Android TV, Fire TV and Apple TV.
-- Recommended: keep indexer and download features in the web app, out of the TV app, to reduce
-  app store review risk.
-- The owner moved the Samsung app ahead of the TV/movie alpha on 13 December 2026. `ROADMAP.md`
-  has the order. Confirm with the owner before starting another platform's app.
+- `ROADMAP.md` has the order. Confirm with the owner before starting another platform's app.
 
 ## Experts
 

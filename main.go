@@ -1,113 +1,67 @@
 package main
 
 import (
-	"crypto/sha256"
-	"embed"
-	"encoding/json"
-	"fmt"
-	"io"
-	"io/fs"
+	"database/sql"
+	"log"
+	_ "modernc.org/sqlite"
+	"net/http"
 	"os"
-	"path/filepath"
-	"syscall"
 	"time"
+
+	"github.com/CINR-IO/cinr/internal/secrets"
 )
 
-//go:embed web/*
-var assets embed.FS
+const secretKeyFile = "/config/secret.key"
 
-type File struct {
-	Path string `json:"path"`
-	Size int64  `json:"size"`
-}
-type Report struct {
-	Files      int       `json:"files"`
-	Bytes      int64     `json:"bytes"`
-	Duplicates [][]File  `json:"duplicates"`
-	Empty      []string  `json:"empty"`
-	Errors     []string  `json:"errors"`
-	Running    bool      `json:"running"`
-	Finished   time.Time `json:"finished"`
-	Catalogue  []File    `json:"catalogue"`
-}
-
-func scan(root string) Report {
-	r := Report{Duplicates: [][]File{}, Empty: []string{}, Errors: []string{}, Catalogue: []File{}}
-	sizes := map[int64][]File{}
-	seen := map[string]bool{}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
-		if e != nil {
-			r.Errors = append(r.Errors, e.Error())
-			return nil
-		}
-		if d.IsDir() {
-			entries, e := os.ReadDir(p)
-			if e == nil && len(entries) == 0 && p != root {
-				r.Empty = append(r.Empty, p)
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		i, e := d.Info()
-		if e != nil {
-			r.Errors = append(r.Errors, e.Error())
-			return nil
-		}
-		r.Files++
-		r.Catalogue = append(r.Catalogue, File{p, i.Size()})
-		key := p
-		if st, ok := i.Sys().(*syscall.Stat_t); ok {
-			key = fmt.Sprintf("%d:%d", st.Dev, st.Ino)
-		}
-		if seen[key] {
-			return nil
-		}
-		seen[key] = true
-		r.Bytes += i.Size()
-		if i.Size() > 0 {
-			sizes[i.Size()] = append(sizes[i.Size()], File{p, i.Size()})
-		}
-		return nil
+func main() {
+	configLock, lockErr := lockConfigAt("/config")
+	if lockErr != nil {
+		log.Fatal(lockErr)
+	}
+	defer configLock.Close()
+	if restoreRequested() {
+		return
+	}
+	db, e := openDatabase("/config/cinr.db")
+	if e != nil {
+		log.Fatal(e)
+	}
+	defer db.Close()
+	box, e := secrets.Load(os.Getenv("CINR_SECRET_KEY"), secretKeyFile)
+	if e != nil {
+		log.Fatal(e)
+	}
+	handler, e := newServer(db, serverConfig{
+		password:     os.Getenv("CINR_PASSWORD"),
+		publicURL:    os.Getenv("CINR_PUBLIC_URL"),
+		secureCookie: os.Getenv("CINR_SECURE_COOKIE") == "true",
+		detectHTTPS:  os.Getenv("CINR_SECURE_COOKIE") == "",
+		box:          box,
 	})
-	if err != nil {
-		r.Errors = append(r.Errors, err.Error())
+	if e != nil {
+		log.Fatal(e)
 	}
-	for _, g := range sizes {
-		if len(g) < 2 {
-			continue
-		}
-		hashes := map[string][]File{}
-		for _, f := range g {
-			in, e := os.Open(f.Path)
-			if e != nil {
-				r.Errors = append(r.Errors, e.Error())
-				continue
-			}
-			before, e := in.Stat()
-			if e != nil {
-				in.Close()
-				continue
-			}
-			h := sha256.New()
-			n, e := io.Copy(h, in)
-			after, se := in.Stat()
-			in.Close()
-			if e != nil || se != nil || n != f.Size || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-				r.Errors = append(r.Errors, "Skipped changed file: "+f.Path)
-				continue
-			}
-			k := fmt.Sprintf("%x", h.Sum(nil))
-			hashes[k] = append(hashes[k], f)
-		}
-		for _, g := range hashes {
-			if len(g) > 1 {
-				r.Duplicates = append(r.Duplicates, g)
-			}
-		}
-	}
-	r.Finished = time.Now()
-	return r
+	log.Fatal((&http.Server{Addr: ":8080", Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}).ListenAndServe())
 }
-func encode(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+// openDatabase opens CINR's database and makes the tables the core needs. Each
+// package under internal/ makes its own.
+func openDatabase(path string) (*sql.DB, error) {
+	db, e := sql.Open("sqlite", path)
+	if e != nil {
+		return nil, e
+	}
+	db.SetMaxOpenConns(1)
+	for _, q := range []string{
+		"PRAGMA journal_mode=WAL",
+		"PRAGMA busy_timeout=5000",
+		"CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, action TEXT NOT NULL, created INTEGER NOT NULL)",
+	} {
+		if _, e = db.Exec(q); e != nil {
+			db.Close()
+			return nil, e
+		}
+	}
+	return db, nil
+}

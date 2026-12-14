@@ -10,12 +10,10 @@ services:
     ports:
       - "18080:8080"
     environment:
-      # The user and group that own your media (the same as Sonarr and Radarr)
+      # The user and group that own the config folder
       PUID: "1000"
       PGID: "1000"
       TZ: "Europe/London"
     volumes:
       - ./config:/config
-      - ./media:/data
-      - ./downloads:/downloads
     security_opt: [no-new-privileges:true]

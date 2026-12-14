@@ -22,7 +22,7 @@ import (
 const (
 	// Admin can do everything.
 	Admin = "admin"
-	// Viewer can look at the library and manage their own TVs and playlists.
+	// Viewer manages its own TVs and playlists. New accounts are Admin or Customer.
 	Viewer = "viewer"
 	// Customer can only manage their own TVs and playlists.
 	Customer = "customer"
@@ -254,13 +254,9 @@ func under(path string, prefixes []string) bool {
 var (
 	// Every account manages its own items under these, and the handlers filter
 	// by owner.
-	selfService = []string{"/api/playlists", "/api/devices", "/api/pair", "/api/media-servers", "/api/tokens", "/api/logout"}
+	selfService = []string{"/api/playlists", "/api/devices", "/api/pair", "/api/tokens", "/api/logout"}
 	// Only administrators may even read these.
-	adminOnly = []string{
-		"/api/search-automation", "/api/indexers", "/api/download-clients", "/api/migration",
-		"/api/users", "/api/metadata", "/api/audit", "/api/backup", "/api/backups",
-		"/api/apps", "/api/connections", "/api/dashboard", "/api/folders", "/api/vpn",
-	}
+	adminOnly = []string{"/api/users", "/api/audit", "/api/backup", "/api/vpn"}
 )
 
 func allowed(role, method, path string) bool {

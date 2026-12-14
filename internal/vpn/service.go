@@ -40,8 +40,6 @@ type Service struct {
 	db  *sql.DB
 	box *secrets.Box
 
-	// Enabled reports whether the module is on. Unset means it is.
-	Enabled func() bool
 	// UsedBy names the playlists that go through a profile.
 	UsedBy func(id int64) ([]string, error)
 	// checkURL answers with the address a request came from.
@@ -191,9 +189,6 @@ func (s *Service) Delete(id int64) error {
 // Transport sends requests through a location, starting its tunnel if needed.
 // Any failure is returned: there is no falling back to a direct connection.
 func (s *Service) Transport(ctx context.Context, id int64) (http.RoundTripper, error) {
-	if s.Enabled != nil && !s.Enabled() {
-		return nil, web.Conflict("The VPN module is switched off, and this playlist is set to use it")
-	}
 	if t := s.running(id); t != nil {
 		return t.transport, nil
 	}

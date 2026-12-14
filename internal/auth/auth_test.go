@@ -198,12 +198,11 @@ func TestRoles(t *testing.T) {
 		method, path     string
 		viewer, customer int
 	}{
-		{"GET", "/api/media", 204, 403},
-		{"POST", "/api/media", 403, 403},
-		{"GET", "/api/connections", 403, 403},
-		{"GET", "/api/dashboard", 403, 403},
+		{"GET", "/api/other", 204, 403},
+		{"POST", "/api/other", 403, 403},
 		{"GET", "/api/users", 403, 403},
-		{"PUT", "/api/modules/series", 403, 403},
+		{"GET", "/api/audit", 403, 403},
+		{"GET", "/api/vpn", 403, 403},
 		{"GET", "/", 204, 204},
 		{"POST", "/api/playlists", 204, 204},
 		{"GET", "/api/playlists-other", 204, 403},

@@ -1,7 +1,7 @@
 # Development
 
-Go backend, React, TypeScript and Vite web app. Packages live under `internal/`;
-the root package holds the built-in manager and startup.
+Go backend, React, TypeScript and Vite web app, and a TypeScript TV app.
+Packages live under `internal/`; the root package holds startup.
 
 ## Local checks
 
@@ -34,10 +34,10 @@ commit the result.
 
 ## Containers
 
-Use the [development stack](docs/INSTALL.md#development-stack), which has its own
-volumes. Do not mount a real media library writable while developing.
+`docker compose up -d --build` runs this source. [The test playlist](docs/samples/test-playlist.m3u)
+is safe to use.
 
 ## Changing things
 
-Check [features](FEATURES.md) and [module rules](docs/modular-media-architecture.md)
-before extending a module, and update the docs when behaviour changes.
+Check [features](FEATURES.md) and [architecture](ARCHITECTURE.md) first, and
+update the docs when behaviour changes.

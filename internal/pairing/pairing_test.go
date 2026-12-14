@@ -112,10 +112,7 @@ func TestPairing(t *testing.T) {
 		t.Fatal("token stored in the clear")
 	}
 
-	if code, _ := f.call(f.web, "ann", "", "POST", "/api/media-servers", `{"kind":"silo","name":"Home","url":"http://silo:8096/"}`); code != 204 {
-		t.Fatal(code)
-	}
-	if code, v := f.call(f.tv, "", token, "GET", "/api/tv/config", ""); code != 200 || v["account"] != "ann" || len(v["media_servers"].([]any)) != 1 {
+	if code, v := f.call(f.tv, "", token, "GET", "/api/tv/config", ""); code != 200 || v["account"] != "ann" || v["playlists"] == nil {
 		t.Fatal(code, v)
 	}
 	if code, _ := f.call(f.tv, "", "cinrtv_wrong", "GET", "/api/tv/config", ""); code != 401 {
@@ -160,9 +157,11 @@ func TestDeniedExpiredAndGuessed(t *testing.T) {
 
 func TestOnlyAdminsActForOthers(t *testing.T) {
 	f := setup(t)
-	f.call(f.web, "ann", "", "POST", "/api/media-servers?owner=bob", `{"kind":"emby","name":"x","url":"http://e"}`)
-	var owner string
-	if err := f.db.QueryRow("SELECT owner FROM media_servers").Scan(&owner); err != nil || owner != "ann" {
-		t.Fatal(owner, err)
+	_, user := f.start()
+	f.call(f.web, "ann", "", "POST", "/api/pair/approve?owner=bob", `{"user_code":"`+user+`"}`)
+	for _, p := range f.s.codes {
+		if p.owner != "ann" {
+			t.Fatal("paired a TV to someone else", p.owner)
+		}
 	}
 }

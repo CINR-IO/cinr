@@ -49,13 +49,9 @@ type Service struct {
 	audit     func(string)
 	now       func() time.Time
 
-	// LiveTV reports whether the live TV module is on.
-	LiveTV func() bool
 	// Relay gives a TV its own link for an address on a playlist that goes
 	// through a VPN. Without it such channels have no address at all.
 	Relay func(base string, device, playlist int64, upstream string) string
-	// Catalogue reports whether CINR runs series or films itself.
-	Catalogue func() (series, movies bool)
 
 	mu      sync.Mutex
 	codes   map[string]*pending // by digest of the device code
@@ -69,7 +65,6 @@ func New(db *sql.DB, playlists *livetv.Service, publicURL string, audit func(str
 	for _, q := range []string{
 		`CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL, token TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS devices_token ON devices(token)`,
-		`CREATE TABLE IF NOT EXISTS media_servers(id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL)`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			return nil, err
@@ -91,12 +86,8 @@ func (s *Service) RemoveOwner(tx *sql.Tx, owner string) error {
 		}
 	}
 	s.mu.Unlock()
-	for _, q := range []string{"DELETE FROM devices WHERE owner=?", "DELETE FROM media_servers WHERE owner=?"} {
-		if _, err := tx.Exec(q, owner); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := tx.Exec("DELETE FROM devices WHERE owner=?", owner)
+	return err
 }
 
 func userCode() string {

@@ -2,21 +2,20 @@
 
 Send a playlist, its TV guide and its streams through your own VPN. Samsung and
 LG TVs need nothing installed: they play from CINR, and CINR goes through the
-VPN. Everything else CINR does, such as talking to Sonarr, stays direct.
+VPN. Playlists left on Direct do not use it.
 
 WireGuard runs inside CINR, so there is no extra container, no `NET_ADMIN` and
 no change to your compose file.
 
 ## Set it up
 
-1. In CINR, open **Settings > Modules** and set **VPN for live TV** to on.
-2. In your VPN provider's account, create a WireGuard configuration for each
+1. In your VPN provider's account, create a WireGuard configuration for each
    location you want and download the `.conf` files.
-3. Open **Live TV > VPN**, upload the files and name them.
-4. Press **Test**. It shows the address and country your provider will see. The
+2. Open **VPN** in CINR, upload the files and name them.
+3. Press **Test**. It shows the address and country your provider will see. The
    test asks `www.cloudflare.com` for that address, through the VPN.
-5. On a playlist, set **Connection** to a location.
-6. Reload channels on your TVs.
+4. On a playlist, set **Connection** to a location.
+5. Reload channels on your TVs.
 
 ## Good to know
 

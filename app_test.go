@@ -53,13 +53,13 @@ func TestCustomerPlaylistToTV(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	handler, e := newServer(db, serverConfig{root: t.TempDir(), password: "a-long-admin-password", box: testBox(t)})
+	handler, e := newServer(db, serverConfig{password: "a-long-admin-password", box: testBox(t)})
 	if e != nil {
 		t.Fatal(e)
 	}
 	s := testSite{t, handler}
 
-	if code, _ := s.do("", "GET", "/api/media?kind=movie", ""); code != 401 {
+	if code, _ := s.do("", "GET", "/api/playlists", ""); code != 401 {
 		t.Fatal(code)
 	}
 	admin := s.signIn("admin", "a-long-admin-password")
@@ -67,8 +67,8 @@ func TestCustomerPlaylistToTV(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	cara := s.signIn("cara", "a-long-customer-password")
-	if code, _ := s.do(cara, "GET", "/api/media?kind=movie", ""); code != 403 {
-		t.Fatal("customer read the library", code)
+	if code, _ := s.do(cara, "GET", "/api/audit", ""); code != 403 {
+		t.Fatal("customer read the activity log", code)
 	}
 
 	// The test provider is local, so the administrator adds it for her.
@@ -100,23 +100,8 @@ func TestCustomerPlaylistToTV(t *testing.T) {
 		t.Fatal(code)
 	}
 
-	// Switching modules off hides their routes.
-	for _, id := range []string{"series", "movies", "livetv"} {
-		if code, out := s.do(admin, "PUT", "/api/modules/"+id, `{"mode":"off"}`); code != 204 {
-			t.Fatal(code, out)
-		}
-	}
-	for _, route := range []string{"/api/media?kind=movie", "/api/downloads", "/api/playlists", "/api/tv/playlists/" + playlist + "/channels"} {
-		token := admin
-		if strings.HasPrefix(route, "/api/tv/") {
-			token = tv
-		}
-		if code, _ := s.do(token, "GET", route, ""); code != 404 {
-			t.Fatal(route, "still on:", code)
-		}
-	}
-	if code, out := s.do(admin, "GET", "/api/connections", ""); code != 200 {
-		t.Fatal(code, out)
+	if code, body := s.do(admin, "GET", "/api/audit", ""); code != 200 || !strings.Contains(body, "TV paired") {
+		t.Fatal(code, body)
 	}
 
 	if code, out := s.do(admin, "DELETE", "/api/users/cara", ""); code != 204 {

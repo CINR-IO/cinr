@@ -1,29 +1,28 @@
 # Architecture
 
-CINR is a modular monolith: a Go backend, a React, TypeScript and Vite web app
-embedded in the server, a REST API and SQLite in WAL mode. Images are built for
-Linux AMD64 and ARM64.
+One Go server with a React, TypeScript and Vite web app embedded in it, a REST
+API and SQLite in WAL mode. Images are built for Linux AMD64 and ARM64. The TV
+app in `tv/` is separate and talks to the server over the TV API.
 
 ## Parts
 
-- Core services handle accounts, roles, settings, jobs and the activity log.
-- The built-in manager owns titles, metadata, monitoring, releases and imports.
-- Modules can be switched off. Connectors under `internal/apps` talk to other
-  software, and the manager and dashboard share the download clients.
-- Live TV, TV pairing, the stream relay and the VPN are separate packages under
-  `internal/`.
-- A media server is never the source of truth for the catalogue.
+- `internal/auth`: accounts, roles, sessions and app tokens.
+- `internal/livetv` and `internal/channels`: playlists, channels and the guide.
+- `internal/pairing`: the code flow and what a paired TV may read.
+- `internal/vpn` and `internal/relay`: WireGuard tunnels, and passing VPN streams
+  on to a TV.
+- `internal/secrets`, `internal/outbound` and `internal/web`: shared helpers.
+- The root package starts the server and wires these together.
 
-[The backend guide](docs/backend.md) lists each package and the API.
-[Module rules](docs/modular-media-architecture.md) say how new areas are added.
+[The backend guide](docs/backend.md) lists the API. New areas go in their own
+package under `internal/` and do not reach into each other's tables.
 
-## Storage and execution
+## Storage
 
-Data persists under `/config`. Library folders sit under `/data` and import
-sources under `/downloads`; host locations depend on the install. Background
-workers reconcile downloads, refresh metadata and playlists and run scheduled
-searches. Queue and import records survive restarts.
+Everything persists under `/config`: the database, backups and the secret key.
+CINR mounts no media folders. A background worker refreshes playlists. A lock on
+the config folder stops two processes using one database, including during
+restore.
 
-A lock on the config folder stops two CINR processes using one database,
-including during restore. Containers run without privileged mode. Imports keep
-the source and refuse to replace a file they should not.
+Without a VPN, video goes from the provider to the TV and never passes through
+CINR. With one, it passes through CINR so that the provider sees the VPN.

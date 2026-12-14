@@ -119,11 +119,6 @@ func TestTunnel(t *testing.T) {
 		t.Fatal("removed a location in use", err)
 	}
 	s.UsedBy = nil
-	s.Enabled = func() bool { return false }
-	if _, err := s.Transport(context.Background(), id); err == nil {
-		t.Fatal("used while switched off")
-	}
-	s.Enabled = nil
 	if err := s.Delete(id); err != nil {
 		t.Fatal(err)
 	}

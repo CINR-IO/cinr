@@ -34,7 +34,7 @@ func restoreRequested() bool {
 	if e = db.QueryRow("PRAGMA integrity_check").Scan(&check); e != nil || check != "ok" {
 		log.Fatal("Backup integrity check failed")
 	}
-	for _, table := range []string{"accounts", "settings", "jobs", "account_sessions"} {
+	for _, table := range []string{"accounts", "settings", "account_sessions"} {
 		var n int
 		if e = db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&n); e != nil || n != 1 {
 			log.Fatal("Invalid CINR backup schema")

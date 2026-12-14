@@ -1,24 +1,12 @@
 ---
 name: cinr-source-connectors
-description: Use when building or reviewing how Cinr connects to a source - M3U or Xtream live TV, XMLTV guide data, Silo, Jellyfin or Emby.
+description: Use when building or reviewing how CINR reads M3U or Xtream playlists and XMLTV guides, or the Silo plugin that shows CINR channels.
 ---
 
-# Cinr source connectors
+# CINR sources
 
-Each source is its own connector behind one shared interface. Screens never call a source API directly.
-Video goes from the source to the TV. Cinr stores settings and never relays streams.
-
-## Shared interface
-
-Every connector reports what it can do, so screens hide what is missing:
-
-- `capabilities()` - live, guide, movies, series, search, catch-up
-- `verify()` - check the address and login before saving them
-- `browse()`, `guide()`, `playback(item)` - playback returns a URL, container, and any headers or token
-- Errors map to one set: unreachable, unauthorised, rate_limited, unsupported
-
-Setups: (1) Cinr live TV + Silo, (2) Cinr live TV + Jellyfin or Emby, (3) Silo only.
-Cinr live TV only is suggested but not yet agreed.
+Without a VPN, video goes from the provider to the TV. CINR stores settings and does not relay
+streams. With a VPN playlist, streams pass through `internal/relay`.
 
 ## M3U
 
@@ -26,6 +14,7 @@ Cinr live TV only is suggested but not yet agreed.
 - `#EXTINF` attributes: `tvg-id`, `tvg-name`, `tvg-logo`, `group-title`. All are optional in practice.
 - The next non-comment line is the stream address.
 - Parse line by line with a size limit. Lists can be very large; page them, never render all rows.
+- Films and episodes (`/movie/`, `/series/`, video file endings) are skipped today.
 
 ## Xtream (unofficial, check against the user's provider)
 
@@ -40,32 +29,14 @@ Cinr live TV only is suggested but not yet agreed.
 - Times look like `YYYYMMDDHHMMSS +0000`. Store UTC, show local time.
 - Stream-parse large and gzipped files on the server. Send the TV only the window it shows.
 
-## Silo
+## Silo plugin
 
-- Use `/api/v2`. Confirm the address speaks it before sending any credential.
-- Code sign-in: `GET /auth/device/capability`, then `POST /auth/device/start`, `/poll` and cancel.
-  Tokens are handed over once. Reference: Auger `src/session/deviceLogin.ts` and `src/api/operations.ts`.
-- Wire types: Auger `src/contracts/v2/`. Copying them means keeping the AGPL notices.
-- Silo's live TV plugins are community-made. Cinr supplies its own live TV.
-
-## Jellyfin
-
-- Quick Connect: `POST /QuickConnect/Initiate` gives a `Code` to show and a `Secret` to keep.
-  Poll `GET /QuickConnect/Connect` with the secret until authenticated, then
-  `POST /Users/AuthenticateWithQuickConnect`.
-- The server admin can turn Quick Connect off, so keep a password fallback.
-- Never ship or store an admin API key on a TV.
-
-## Emby
-
-- A separate connector from Jellyfin. The APIs share history but have diverged.
-- Do not assume Quick Connect exists. Check Emby's current API docs before choosing sign-in.
-- CINR already talks to Emby server-side with `X-Emby-Token` (`collections.go`); that key stays on the server.
-
-## Jellyfin and Emby live TV
-
-Both can serve their own live TV. In setup 2, Cinr live TV is the one shown.
-Ask the owner before merging or offering both.
+- The plugin is a client of CINR's TV API (`docs/backend.md`): pair with a code, then read config,
+  channels and the guide. It never gets the provider login.
+- Silo's plugin contracts are in `Silo-Server/silo-plugin-sdk`; a page inside Silo's web app uses
+  `http_routes.v1`.
+- Silo rules out live TV, plugins included (`docs/non-goals.md` in `silo-server`). The plugin is
+  unofficial and cannot appear in Silo's own TV apps.
 
 ## Tests
 

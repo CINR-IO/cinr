@@ -26,33 +26,34 @@ def wait():
         except (OSError,urllib.error.URLError): pass
         time.sleep(1)
     raise AssertionError('Server did not become healthy')
+def names(c):
+    return [u['name'] for u in json.load(request(c,'/api/users'))]
 try:
     docker('volume','create','cinr-smoke-config')
     docker('run','-d','--name','cinr-smoke','-p','127.0.0.1:18080:8080','-v','cinr-smoke-config:/config','-e','CINR_PASSWORD='+ADMIN,'cinr:test')
-    wait(); anonymous=client();denied(anonymous,'/api/media?kind=movie',401)
+    wait(); anonymous=client();denied(anonymous,'/api/playlists',401)
     admin=client();login(admin,'admin',ADMIN)
-    profile={'kind':'movie','name':'Smoke HD','qualities':['WEB-DL 1080p'],'upgrade':True,'cutoff':'WEB-DL 1080p','min_mb':0,'max_mb':20000}
-    denied(admin,'/api/profiles',403,profile,False)
-    assert request(admin,'/api/profiles',profile).status==204
-    assert request(admin,'/api/users',{'name':'viewer','password':'viewer-smoke-password','role':'viewer'}).status==204
-    viewer=client();login(viewer,'viewer','viewer-smoke-password');assert request(viewer,'/api/media?kind=movie').status==200
-    denied(viewer,'/api/profiles',403,profile);denied(viewer,'/api/download-clients',403)
+    account={'name':'family','password':'family-smoke-password','role':'customer'}
+    denied(admin,'/api/users',403,account,False)
+    assert request(admin,'/api/users',account).status==204
+    user=client();login(user,'family','family-smoke-password');assert request(user,'/api/playlists').status==200
+    denied(user,'/api/users',403);denied(user,'/api/vpn',403)
     docker('restart','cinr-smoke');wait()
-    assert json.load(request(admin,'/api/profiles?kind=movie'))[0]['name']=='Smoke HD'
+    assert 'family' in names(admin)
     response=request(admin,'/api/backup',{})
     name=response.headers['Content-Disposition'].split('filename=')[1]
     assert re.fullmatch(r'cinr-[0-9T.]+\.db',name),name
     with tempfile.TemporaryDirectory() as directory:
         path=os.path.join(directory,'snapshot.db');open(path,'wb').write(response.read())
-        db=sqlite3.connect(path);assert db.execute('pragma integrity_check').fetchone()[0]=='ok';assert db.execute('select count(*) from quality_profiles').fetchone()[0]==1;db.close()
+        db=sqlite3.connect(path);assert db.execute('pragma integrity_check').fetchone()[0]=='ok';assert db.execute('select count(*) from accounts').fetchone()[0]==2;db.close()
     # Restore must be refused while the server holds the configuration volume lock.
     running_restore=subprocess.run(['docker','run','--rm','-v','cinr-smoke-config:/config','cinr:test','restore',name],capture_output=True,text=True)
     assert running_restore.returncode!=0 and 'configuration is in use' in running_restore.stderr
     docker('stop','cinr-smoke')
     docker('run','--rm','-v','cinr-smoke-config:/config','cinr:test','restore',name)
-    docker('start','cinr-smoke');wait();denied(admin,'/api/profiles?kind=movie',401)
+    docker('start','cinr-smoke');wait();denied(admin,'/api/users',401)
     admin=client();login(admin,'admin',ADMIN)
-    assert json.load(request(admin,'/api/profiles?kind=movie'))[0]['name']=='Smoke HD'
+    assert 'family' in names(admin)
     print('Container auth, roles, restart persistence, backup integrity and offline restore passed')
 finally:
     subprocess.run(['docker','rm','-f','cinr-smoke'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

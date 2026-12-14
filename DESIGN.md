@@ -5,15 +5,14 @@ Artwork carries the colour and the chrome stays quiet. The TV app keeps the Auge
 
 ## Structure
 
-- **Home** opens on a deck of the newest titles, then rows: downloading, coming up, series,
-  films, live TV, TVs and connected apps. A row with nothing in it is not shown.
-- **Libraries** are poster grids. A title opens in a sheet: from the bottom on a phone, from the
-  side on a desktop.
+- **Home** shows what is left to do until a TV is linked, then a row of channels and your TVs.
+- **Playlists, TVs, VPN and Settings** are one page each. Channels open in a sheet: from the
+  bottom on a phone, from the side on a desktop.
 - **Navigation** is a top bar on wide screens and a bar under the thumb below 1100px.
-- Pages for switched-off modules, or ones an account cannot use, are not listed.
+- Pages an account cannot use are not listed.
 
-The stack is the one recurring motif: the home deck, the sign-in artwork, and live TV channels,
-which show one card edge for each quality they carry.
+The stack is the one recurring motif: the sign-in artwork, and live TV channels, which show one
+card edge for each quality they carry.
 
 ## Logo
 
@@ -42,8 +41,6 @@ The logo files load without signing in; the list is `brandFiles` in `app.go`.
 | Text | `#F3F4F7` | `#12141A` |
 | Secondary text | `#9AA1B0` | `#575E6C` |
 | Cobalt (primary action) | `#315CFD` | `#315CFD` |
-
-A title without artwork gets a gradient derived from its name.
 
 ## Type
 

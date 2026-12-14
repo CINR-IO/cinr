@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"errors"
 	"io/fs"
 	"log"
@@ -11,16 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CINR-IO/cinr/internal/apps"
-	"github.com/CINR-IO/cinr/internal/apps/arr"
-	"github.com/CINR-IO/cinr/internal/apps/comics"
-	"github.com/CINR-IO/cinr/internal/apps/downloads"
-	"github.com/CINR-IO/cinr/internal/apps/manage"
-	"github.com/CINR-IO/cinr/internal/apps/media"
 	"github.com/CINR-IO/cinr/internal/auth"
-	"github.com/CINR-IO/cinr/internal/connections"
 	"github.com/CINR-IO/cinr/internal/livetv"
-	"github.com/CINR-IO/cinr/internal/modules"
 	"github.com/CINR-IO/cinr/internal/pairing"
 	"github.com/CINR-IO/cinr/internal/relay"
 	"github.com/CINR-IO/cinr/internal/secrets"
@@ -28,8 +21,13 @@ import (
 	"github.com/CINR-IO/cinr/internal/web"
 )
 
+// The built web app. The repository holds a placeholder; the image build
+// replaces it.
+//
+//go:embed web/*
+var assets embed.FS
+
 type serverConfig struct {
-	root         string
 	password     string
 	publicURL    string
 	secureCookie bool
@@ -38,16 +36,7 @@ type serverConfig struct {
 	box         *secrets.Box
 }
 
-// catalog lists every app CINR can connect to. A new connector is added here.
-func catalog() *apps.Catalog {
-	var kinds []apps.Kind
-	for _, group := range [][]apps.Kind{downloads.Kinds(), arr.Kinds(), comics.Kinds(), manage.Kinds(), media.Kinds()} {
-		kinds = append(kinds, group...)
-	}
-	return apps.NewCatalog(kinds...)
-}
-
-// newServer wires the modules together.
+// newServer wires the packages together.
 func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	audit := func(action string) {
 		if _, e := db.Exec("INSERT INTO audit(action,created) VALUES(?,?)", action, time.Now().Unix()); e != nil {
@@ -69,15 +58,6 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	} else if needed {
 		log.Print("no account yet: open CINR in a browser to create the admin account")
 	}
-	switches, e := modules.Load(db)
-	if e != nil {
-		return nil, e
-	}
-	conns, e := connections.Open(db, cfg.box, catalog())
-	if e != nil {
-		return nil, e
-	}
-	conns.Enabled = switches.Enabled
 	playlists, e := livetv.New(db, cfg.box)
 	if e != nil {
 		return nil, e
@@ -91,21 +71,15 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 	if e != nil {
 		return nil, e
 	}
-	tvs.LiveTV = func() bool { return switches.Enabled(modules.LiveTV) }
-	tvs.Catalogue = func() (bool, bool) { return builtin(switches, "tv"), builtin(switches, "movie") }
 	locations, e := vpn.New(db, cfg.box)
 	if e != nil {
 		return nil, e
 	}
-	locations.Enabled = func() bool { return switches.Enabled(modules.VPN) }
 	locations.UsedBy = playlists.UsingVPN
 	playlists.Tunnel = locations.Transport
 	streams := relay.New(cfg.box)
 	streams.Route = func(ctx context.Context, device, playlist int64) (http.RoundTripper, error) {
 		gone := &web.Error{Status: http.StatusNotFound, Message: "This stream link no longer works"}
-		if !switches.Enabled(modules.LiveTV) {
-			return nil, gone
-		}
 		owner, err := tvs.Owner(device)
 		if err != nil {
 			return nil, gone
@@ -155,19 +129,18 @@ func newServer(db *sql.DB, cfg serverConfig) (http.Handler, error) {
 		w.Write(page)
 	})
 	accounts.Private(private)
-	switches.Register(private, audit)
-	conns.Register(private, audit)
 	playlists.Register(private, audit)
 	tvs.Private(private)
 	locations.Register(private, audit)
-	registerLibrary(private, db, cfg.root, switches, conns, cfg.box, audit)
-	public.Handle("/", accounts.Require(gate(switches, private)))
-	go refreshPlaylists(playlists, switches)
+	registerBackup(private, db, audit)
+	registerActivity(private, db)
+	public.Handle("/", accounts.Require(private))
+	go refreshPlaylists(playlists)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://image.tmdb.org https://artworks.thetvdb.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		if tvApp(w, r) {
 			return
 		}
@@ -196,62 +169,10 @@ func tvApp(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// Routes that only make sense while CINR runs series or films itself.
-var builtinRoutes = []string{"/api/media", "/api/downloads", "/api/import", "/api/calendar", "/api/blocklist", "/api/search-automation", "/api/collections", "/api/migration", "/api/wanted", "/api/files"}
-
-var downloadRoutes = []string{"/api/indexers", "/api/download-clients"}
-
-var liveTVRoutes = []string{"/api/playlists"}
-
-var vpnRoutes = []string{"/api/vpn"}
-
-// builtin reports whether CINR itself runs this kind of media.
-func builtin(switches *modules.Registry, kind string) bool {
-	switch kind {
-	case "tv":
-		return switches.Mode(modules.Series) == modules.Builtin
-	case "movie":
-		return switches.Mode(modules.Movies) == modules.Builtin
-	}
-	return false
-}
-
-// gate hides the routes of switched-off modules.
-func gate(switches *modules.Registry, next http.Handler) http.Handler {
-	under := func(path string, prefixes []string) bool {
-		for _, p := range prefixes {
-			if path == p || strings.HasPrefix(path, p+"/") {
-				return true
-			}
-		}
-		return false
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path := r.URL.Path
-		off := under(path, downloadRoutes) && !switches.Enabled(modules.Downloads) ||
-			under(path, liveTVRoutes) && !switches.Enabled(modules.LiveTV) ||
-			under(path, vpnRoutes) && !switches.Enabled(modules.VPN)
-		if under(path, builtinRoutes) {
-			off = !builtin(switches, "tv") && !builtin(switches, "movie")
-			if kind := r.URL.Query().Get("kind"); kind == "tv" || kind == "movie" {
-				off = !builtin(switches, kind)
-			}
-		}
-		if off {
-			http.Error(w, "That module is switched off", http.StatusNotFound)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// refreshPlaylists reloads stale playlists while live TV is on.
-func refreshPlaylists(playlists *livetv.Service, switches *modules.Registry) {
+// refreshPlaylists reloads stale playlists.
+func refreshPlaylists(playlists *livetv.Service) {
 	for {
 		time.Sleep(time.Hour)
-		if !switches.Enabled(modules.LiveTV) {
-			continue
-		}
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Minute)
 		if e := playlists.RefreshDue(ctx); e != nil {
 			log.Print("playlist refresh failed: ", e)

@@ -58,7 +58,8 @@ export function VPN() {
     setTesting(0);
   };
 
-  return <>
+  return <section className="livetv">
+    <div className="page-head"><h1>VPN</h1></div>
     <p className="lead">Upload a WireGuard file from your VPN provider for each location. A playlist set to a location loads and plays through it, with your TVs' video passing through this server.</p>
     <Notice message={message} failed={failed}/>
     <div className="tiles">{data?.map(l => <article className="tile" key={l.id}>
@@ -95,7 +96,7 @@ export function VPN() {
       onConfirm={() => run(async () => { await api('/api/vpn/' + removing.id, undefined, 'DELETE'); await reload(); return 'Location removed'; })}>
       <p>Its file and keys are deleted from CINR.</p>
     </Confirm>}
-  </>;
+  </section>;
 }
 
 function country(code: string) {

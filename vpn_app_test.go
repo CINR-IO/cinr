@@ -47,7 +47,7 @@ func TestPlayingThroughAVPN(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	handler, e := newServer(db, serverConfig{root: t.TempDir(), password: "a-long-admin-password", box: testBox(t)})
+	handler, e := newServer(db, serverConfig{password: "a-long-admin-password", box: testBox(t)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -62,8 +62,6 @@ func TestPlayingThroughAVPN(t *testing.T) {
 		return out
 	}
 
-	want(404, admin, "GET", "/api/vpn", "")
-	want(204, admin, "PUT", "/api/modules/vpn", `{"mode":"builtin"}`)
 	upload, _ := json.Marshal(map[string]string{"name": "Netherlands", "config": conf})
 	location := s.field(want(200, admin, "POST", "/api/vpn", string(upload)), "id")
 
@@ -141,12 +139,6 @@ func TestPlayingThroughAVPN(t *testing.T) {
 	bad[len(bad)-10] ^= 1
 	want(404, "", "GET", string(bad), "")
 	want(404, "", "GET", "/api/tv/stream/nonsense.ts", "")
-
-	// With the VPN off, streams stop. They do not go out directly.
-	want(204, admin, "PUT", "/api/modules/vpn", `{"mode":"off"}`)
-	want(409, "", "GET", one, "")
-	want(204, admin, "PUT", "/api/modules/vpn", `{"mode":"builtin"}`)
-	want(200, "", "GET", one, "")
 
 	// Unlinking the TV ends its links.
 	var devices []struct{ ID json.Number }

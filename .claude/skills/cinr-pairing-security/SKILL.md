@@ -27,17 +27,17 @@ Rules:
 
 - `internal/auth` expects the `cinr_session` cookie and an `X-CINR-Action` header on changes.
   TV endpoints need their own middleware; do not weaken the existing one.
-- Viewers and customers may pair and manage only their own TVs.
-- TV tokens are scoped to reading that device's settings. They never reach indexer, download,
+- Users who are not administrators may pair and manage only their own TVs.
+- TV tokens are scoped to reading that device's settings. They never reach VPN,
   backup or user routes.
 - Each device can be listed, renamed and revoked.
 - Passwords use bcrypt cost 12, as in `internal/auth`.
 
 ## Stored secrets
 
-- Playlist links and server logins are secrets. Encrypt them at rest with a key kept outside the database.
+- Playlist links, provider logins and VPN files are secrets. Encrypt them at rest with a key kept outside the database.
 - Keep them out of logs, errors, audit entries and diagnostics.
-- CINR's backups can contain integration credentials; say so wherever a backup is offered.
+- CINR's backups contain saved logins and VPN files; say so wherever a backup is offered.
 
 ## Fetching user-supplied addresses
 

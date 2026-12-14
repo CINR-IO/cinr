@@ -14,7 +14,7 @@ func TestBrandFilesArePublic(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	app, e := newServer(db, serverConfig{root: t.TempDir(), password: "a-long-admin-password", box: testBox(t)})
+	app, e := newServer(db, serverConfig{password: "a-long-admin-password", box: testBox(t)})
 	if e != nil {
 		t.Fatal(e)
 	}
