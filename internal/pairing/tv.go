@@ -62,6 +62,7 @@ func (s *Service) Public(m *http.ServeMux) {
 		}
 		return nil, s.playlists.EditChannel(d.Owner, id, r.PathValue("key"), livetv.ChannelEdit{Favourite: v.Favourite})
 	})
+	s.onDemand(playlist)
 }
 
 // channels is a playlist's channel list as a TV plays it. On a VPN playlist
@@ -76,12 +77,7 @@ func (s *Service) channels(r *http.Request, d Device, id int64) (any, error) {
 	if err != nil || p.VPN == 0 {
 		return list, err
 	}
-	relay := func(upstream string) string {
-		if s.Relay == nil || upstream == "" {
-			return ""
-		}
-		return s.Relay(s.address(r), d.ID, id, upstream)
-	}
+	relay := s.relay(r, d, id)
 	for i := range list {
 		list[i].Logo = relay(list[i].Logo)
 		for q := range list[i].Qualities {

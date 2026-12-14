@@ -65,8 +65,10 @@ func displayName(line string) string {
 	return ""
 }
 
-// parseM3U reads the live streams and the guide address, if the list names one.
-func parseM3U(r io.Reader) (streams []entry, guide string, err error) {
+// parseM3U reads the live streams, the films and series, and the guide address,
+// if the list names one.
+func parseM3U(r io.Reader) (streams []entry, vod catalogue, guide string, err error) {
+	var films vodBuilder
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 64<<10), maxLine)
 	var next entry
@@ -106,18 +108,20 @@ func parseM3U(r io.Reader) (streams []entry, guide string, err error) {
 		case strings.HasPrefix(line, "#"):
 		default:
 			u, ok := webURL(line)
-			if ok && next.Name != "" && !onDemand(u) {
-				if next.Category == "" {
-					next.Category = group
-				}
-				next.URL = line
+			if next.Category == "" {
+				next.Category = group
+			}
+			next.URL = line
+			if ok && next.Name != "" && onDemand(u) {
+				films.add(next, u)
+			} else if ok && next.Name != "" {
 				// The ID ignores the address, which may hold a changing token.
 				identity := next.Name + "\x00" + next.Category + "\x00" + next.GuideID
 				seen[identity]++
 				sum := sha256.Sum256([]byte(identity + "\x00" + strconv.Itoa(seen[identity])))
 				next.ID = hex.EncodeToString(sum[:8])
 				if len(streams) == maxStreams {
-					return nil, "", errors.New("the playlist has too many channels")
+					return nil, vod, "", errors.New("the playlist has too many channels")
 				}
 				streams = append(streams, next)
 			}
@@ -125,10 +129,10 @@ func parseM3U(r io.Reader) (streams []entry, guide string, err error) {
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, "", errors.New("the playlist could not be read")
+		return nil, vod, "", errors.New("the playlist could not be read")
 	}
 	if !header {
-		return nil, "", errors.New("this is not an M3U playlist")
+		return nil, vod, "", errors.New("this is not an M3U playlist")
 	}
-	return streams, guide, nil
+	return streams, films.done(), guide, nil
 }

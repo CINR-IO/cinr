@@ -42,6 +42,8 @@ type Playlist struct {
 	Username       string `json:"username,omitempty"`
 	Channels       int    `json:"channels"`
 	Streams        int    `json:"streams"`
+	Movies         int    `json:"movies"`
+	Series         int    `json:"series"`
 	MaxConnections int    `json:"max_connections,omitempty"`
 	HasGuide       bool   `json:"has_guide"`
 	Refreshed      int64  `json:"refreshed"`
@@ -76,6 +78,9 @@ type Service struct {
 	slots chan struct{}
 	mu    sync.Mutex
 	busy  map[int64]bool
+	// Unpacked film and series lists, and what providers said about titles.
+	cache   map[int64]cachedCatalogue
+	details map[string]cachedDetails
 }
 
 // New prepares the table.
@@ -109,12 +114,29 @@ func New(db *sql.DB, box *secrets.Box) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{db: db, box: box, now: time.Now, slots: make(chan struct{}, 2), busy: map[int64]bool{}}, err
+	if err = db.QueryRow("SELECT count(*) FROM pragma_table_info('playlists') WHERE name='vod'").Scan(&has); err != nil {
+		return nil, err
+	}
+	if has == 0 {
+		// Zero makes the next pass reload, which finds the films and series.
+		if _, err = db.Exec(`ALTER TABLE playlists ADD COLUMN vod TEXT NOT NULL DEFAULT '';
+			ALTER TABLE playlists ADD COLUMN vod_loaded INTEGER NOT NULL DEFAULT 0;
+			ALTER TABLE playlists ADD COLUMN movie_count INTEGER NOT NULL DEFAULT 0;
+			ALTER TABLE playlists ADD COLUMN series_count INTEGER NOT NULL DEFAULT 0;
+			UPDATE playlists SET refreshed=0`); err != nil {
+			return nil, err
+		}
+	}
+	if _, err = db.Exec(watchingTable); err != nil {
+		return nil, err
+	}
+	return &Service{db: db, box: box, now: time.Now, slots: make(chan struct{}, 2), busy: map[int64]bool{},
+		cache: map[int64]cachedCatalogue{}, details: map[string]cachedDetails{}}, nil
 }
 
 // RemoveOwner deletes an account's playlists with the account.
 func (s *Service) RemoveOwner(tx *sql.Tx, owner string) error {
-	_, err := tx.Exec("DELETE FROM playlists WHERE owner=?", owner)
+	_, err := tx.Exec("DELETE FROM watching WHERE owner=?; DELETE FROM playlists WHERE owner=?", owner, owner)
 	return err
 }
 
@@ -132,7 +154,7 @@ func (s *Service) source(sealed string) (source, error) {
 	return out, json.Unmarshal([]byte(plain), &out)
 }
 
-const summary = "SELECT id,name,kind,source,channel_count,stream_count,max_connections,guide IS NOT NULL,refreshed,error,vpn FROM playlists"
+const summary = "SELECT id,name,kind,source,channel_count,stream_count,max_connections,guide IS NOT NULL,refreshed,error,vpn,movie_count,series_count FROM playlists"
 
 func (s *Service) query(where string, args ...any) ([]Playlist, error) {
 	rows, err := s.db.Query(summary+" "+where+" ORDER BY id", args...)
@@ -144,7 +166,7 @@ func (s *Service) query(where string, args ...any) ([]Playlist, error) {
 	for rows.Next() {
 		var p Playlist
 		var sealed string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &sealed, &p.Channels, &p.Streams, &p.MaxConnections, &p.HasGuide, &p.Refreshed, &p.Error, &p.VPN); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &sealed, &p.Channels, &p.Streams, &p.MaxConnections, &p.HasGuide, &p.Refreshed, &p.Error, &p.VPN, &p.Movies, &p.Series); err != nil {
 			return nil, err
 		}
 		src, err := s.source(sealed)
@@ -319,7 +341,17 @@ func (s *Service) Delete(owner string, id int64) error {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return web.NotFound("Playlist not found")
 	}
-	return nil
+	s.forget(id)
+	_, err = s.db.Exec("DELETE FROM watching WHERE playlist=?", id)
+	return err
+}
+
+// forget drops what is held in memory about a playlist.
+func (s *Service) forget(id int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.cache, id)
+	clear(s.details)
 }
 
 func pack(v any) ([]byte, error) {
@@ -390,13 +422,15 @@ func (s *Service) Route(ctx context.Context, location int64) (http.RoundTripper,
 }
 
 // load downloads a playlist and its guide.
-func (s *Service) load(ctx context.Context, kind string, src source, via route, picked []string) (streams []entry, connections int, guide map[string][]Programme, directory []guideChannel, guideErr, err error) {
+func (s *Service) load(ctx context.Context, kind string, src source, via route, picked []string) (streams []entry, vod catalogue, connections int, guide map[string][]Programme, directory []guideChannel, vodErr, guideErr, err error) {
 	guideURL, guideVia := src.GuideURL, via
 	switch kind {
 	case Xtream:
 		if streams, connections, err = fetchXtream(ctx, src, via); err != nil {
 			return
 		}
+		// Live TV still loads when the films and series do not.
+		vod, vodErr = fetchXtreamVOD(ctx, src, via)
 		if guideURL == "" {
 			guideURL = src.endpoint("/xmltv.php", nil)
 		}
@@ -406,7 +440,7 @@ func (s *Service) load(ctx context.Context, kind string, src source, via route, 
 			return
 		}
 		var listed string
-		streams, listed, err = parseM3U(body)
+		streams, vod, listed, err = parseM3U(body)
 		body.Close()
 		if err != nil {
 			return
@@ -506,13 +540,14 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	var connections int
 	var guide map[string][]Programme
 	var directory []guideChannel
-	var guideErr error
+	var guideErr, vodErr error
+	var vod catalogue
 	tunnel, err := s.Route(ctx, location)
 	if err == nil {
-		streams, connections, guide, directory, guideErr, err = s.load(ctx, kind, src, route{reach, tunnel}, picked)
+		streams, vod, connections, guide, directory, vodErr, guideErr, err = s.load(ctx, kind, src, route{reach, tunnel}, picked)
 	}
-	if err == nil && len(streams) == 0 {
-		err = errors.New("no live channels were found")
+	if err == nil && len(streams) == 0 && len(vod.Movies) == 0 && len(vod.Series) == 0 {
+		err = errors.New("no channels, films or series were found")
 	}
 	if err != nil {
 		_, dbErr := s.db.Exec("UPDATE playlists SET error=?,refreshed=? WHERE id=?", err.Error(), s.now().Unix(), id)
@@ -530,11 +565,26 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	message := ""
-	if guideErr != nil {
-		message = "Channels loaded, but the guide failed: " + guideErr.Error()
+	var problems []string
+	if vodErr != nil {
+		problems = append(problems, "Channels loaded, but the films and series failed: "+vodErr.Error())
 	}
-	query, args := "UPDATE playlists SET streams=?,channel_count=?,stream_count=?,max_connections=?,refreshed=?,error=?", []any{blob, len(group(streams, c)), len(streams), connections, s.now().Unix(), message}
+	if guideErr != nil {
+		problems = append(problems, "Channels loaded, but the guide failed: "+guideErr.Error())
+	}
+	query, args := "UPDATE playlists SET streams=?,channel_count=?,stream_count=?,max_connections=?,refreshed=?,error=?", []any{blob, len(group(streams, c)), len(streams), connections, s.now().Unix(), strings.Join(problems, " ")}
+	// Keep the old films and series when the new ones failed.
+	if vodErr == nil {
+		packedVOD, err := pack(vod)
+		if err != nil {
+			return err
+		}
+		sealedVOD, err := s.box.Seal(vodPurpose, string(packedVOD))
+		if err != nil {
+			return err
+		}
+		query, args = query+",vod=?,vod_loaded=?,movie_count=?,series_count=?", append(args, sealedVOD, s.now().UnixNano(), len(vod.Movies), len(vod.Series))
+	}
 	// Keep the old guide when the new one failed.
 	if guideErr == nil {
 		var data []byte
@@ -552,6 +602,7 @@ func (s *Service) Refresh(ctx context.Context, id int64) error {
 		query, args = query+",guide=?,guide_channels=?", append(args, data, list)
 	}
 	_, err = s.db.Exec(query+" WHERE id=?", append(args, id)...)
+	s.forget(id)
 	return err
 }
 

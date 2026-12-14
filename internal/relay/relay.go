@@ -82,7 +82,7 @@ func (s *Service) link(base string, device, playlist int64, upstream string, lif
 	// Some players choose how to play from the ending.
 	ext := strings.ToLower(path.Ext(u.Path))
 	switch ext {
-	case ".ts", ".m3u8", ".mp4", ".m4s", ".aac", ".key", ".png", ".jpg", ".jpeg", ".svg", ".webp":
+	case ".ts", ".m3u8", ".mp4", ".mkv", ".avi", ".mov", ".m4v", ".m4s", ".aac", ".key", ".png", ".jpg", ".jpeg", ".svg", ".webp":
 	default:
 		ext = ""
 	}

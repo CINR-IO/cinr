@@ -84,6 +84,18 @@ func provider(t *testing.T) *httptest.Server {
 			w.Write([]byte(`[{"category_id":"1","category_name":"Sports"}]`))
 		case r.URL.Query().Get("action") == "get_live_streams":
 			w.Write([]byte(`[{"name":"One HD","stream_id":10,"category_id":1,"epg_channel_id":"Sports.uk"},{"name":"One SD","stream_id":"11","category_id":"1"}]`))
+		case r.URL.Query().Get("action") == "get_vod_categories":
+			w.Write([]byte(`[{"category_id":"5","category_name":"Drama"}]`))
+		case r.URL.Query().Get("action") == "get_vod_streams":
+			w.Write([]byte(`[{"name":"Old One (1999)","stream_id":20,"category_id":"5","added":"100","rating":"6.4","container_extension":"mkv"},{"name":"New One","stream_id":21,"category_id":5,"added":200,"rating":0,"stream_icon":"http://img/new.jpg"}]`))
+		case r.URL.Query().Get("action") == "get_vod_info":
+			w.Write([]byte(`{"info":{"plot":"A story.","genre":"Drama","duration_secs":5400,"releasedate":"2001-02-03"}}`))
+		case r.URL.Query().Get("action") == "get_series_categories":
+			w.Write([]byte(`[{"category_id":"9","category_name":"Crime"}]`))
+		case r.URL.Query().Get("action") == "get_series":
+			w.Write([]byte(`[{"name":"The Harbour","series_id":30,"category_id":"9","releaseDate":"2020-01-01","cover":"http://img/h.jpg"}]`))
+		case r.URL.Query().Get("action") == "get_series_info":
+			w.Write([]byte(`{"info":[],"episodes":{"2":[{"id":"303","episode_num":1,"title":"The Harbour - S02E01 - Return","container_extension":"mp4","info":[]}],"1":[{"id":"302","episode_num":"2","title":"Second","season":1,"info":{"duration_secs":1800}},{"id":"301","episode_num":1,"title":"First","season":1,"container_extension":"MKV"}]}}`))
 		default:
 			http.NotFound(w, r)
 		}

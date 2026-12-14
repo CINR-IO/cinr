@@ -14,7 +14,7 @@ func TestSamplePlaylistGroupsQualities(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer file.Close()
-	entries, _, err := parseM3U(file)
+	entries, _, _, err := parseM3U(file)
 	if err != nil {
 		t.Fatal(err)
 	}
