@@ -26,8 +26,8 @@ CINR is in alpha. [Features](FEATURES.md) lists what works and what is missing.
 
 ## Coming from the media manager
 
-CINR used to manage series, films and downloads too. That version is kept at the
-`last-manager` tag; this one is an IPTV player. See
+CINR used to manage series, films and downloads too. That version is kept at
+[commit 7b82ea4](https://github.com/CINR-IO/cinr/tree/7b82ea458bf813321184db8670279a90fb8ce3a9); this one is an IPTV player. See
 [updating](docs/INSTALL.md#update) before moving an existing install.
 
 ## Develop

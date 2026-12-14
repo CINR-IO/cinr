@@ -7,8 +7,8 @@ Read `PRODUCT.md`, `ARCHITECTURE.md` and `DEVELOPMENT.md` first.
 CINR is an open-source, self-hosted IPTV player: playlists, channel editing, TV guide, TV pairing
 and a VPN per playlist, with a TV app. It plays what a playlist holds: live TV, and films and series.
 The owner requires films, series and the TV guide. The owner removed the Sonarr/Radarr, download
-and file library manager on 14 December 2026; do not bring it back. That version is at the
-`last-manager` tag.
+and file library manager on 14 December 2026; do not bring it back. That version is at
+commit `7b82ea4`.
 
 ## TV app direction
 
